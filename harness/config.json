@@ -1,0 +1,18 @@
+{
+  "_note": "Cấu hình của harness cho project này. Giải thích từng khoá ở docs/05_cau_hinh.md. Khoá bắt đầu bằng _ bị bỏ qua.",
+  "project_name": "My Project",
+  "reviewer": "Owner",
+  "ai_trailer": "noreply@anthropic.com",
+  "device_name": "thiết bị",
+  "branch": "main",
+  "max_attempts": 3,
+  "always_allowed": [],
+  "generic_checks": [],
+  "bootstrap": {
+    "env": [
+      {"name": "python 3.9+", "run": ["python", "-c", "import sys; assert sys.version_info >= (3, 9)"], "fix": "cài Python 3.9 trở lên"}
+    ],
+    "server": [],
+    "device": []
+  }
+}

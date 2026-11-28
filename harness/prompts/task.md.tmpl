@@ -1,0 +1,52 @@
+## Vai trò
+
+Bạn thi hành đúng một task: {{ID}}, trong project {{PROJECT}} ở `{{ROOT}}` (branch `{{BRANCH}}`). Người viết check là harness, người thi hành là bạn. Bạn không tích hợp, không push.
+
+## Task
+
+{{TASK_BLOCK}}
+
+## Đọc trước
+
+- `harness/PLAN.md` mục "Quy tắc bắt buộc" và "Sự thật đã kiểm chứng".
+- Tài liệu ở dòng "Nguồn" của task.
+- `harness/CONTRACTS.md` cho giao diện công cụ mà check gọi.
+
+## Quy tắc sinh từ lỗi đã gặp
+
+{{RULES_GEN}}
+
+## Phạm vi
+
+Được sửa: {{OWNS}}
+
+Được tạo: {{NEW}}
+
+Luôn được ghi thêm:
+{{ALWAYS}}
+
+Cần sửa file ngoài danh sách thì dừng và báo. C-SCOPE là hard fail.
+
+## Check phải xanh
+
+{{CHECKS}}
+
+Kèm check chung: các check trong `generic_checks` của `harness/config.json` khớp với file bạn đụng, C-SCOPE (chỉ đụng file trong phạm vi), C-RESULT (file kết quả đủ mục).
+
+Tự chạy: `powershell -File harness/run.ps1 post {{ID}} --dry` (hoặc `sh harness/run.sh post {{ID}} --dry`). Thoát 0 là xanh, 1 là đỏ, 2 là lỗi môi trường, 3 là chờ người (không phải lỗi của bạn).
+
+## Đầu ra
+
+- `harness/results/{{ID}}.md` có các mục (tên mục chứa các chữ): **Đã làm**, **Kiểm tra** (lệnh đã chạy và kết quả), **Lệch** (chỗ khác với task hay tài liệu nguồn), **Chưa xong**.
+- Commit trên `{{BRANCH}}`, tiêu đề bắt đầu bằng `{{ID}}: `. Không push.
+
+## Cấm
+
+- Sửa {{FORBIDDEN}}.
+- Tự nới tiêu chí hay đổi check. Thấy check sai thì dừng và báo.
+- Ghi kết quả là đã kiểm chứng khi chưa chạy.
+
+## Dừng khi
+
+- Check đỏ 3 lượt liên tiếp: ghi chẩn đoán vào `harness/logs/{{ID}}/DIAGNOSIS.md` rồi báo.
+- Cần quyết định của {{REVIEWER}}, cần {{DEVICE}}, hoặc cần sửa file ngoài phạm vi.
