@@ -1,5 +1,7 @@
 # harness-kit
 
+**Đọc tài liệu trên web:** https://billtruong003.github.io/Bill-Harness/
+
 Bộ máy chạy việc theo task cho một repo git. Bạn viết task kèm cách kiểm (check), người hoặc agent AI làm, harness chấm. Task chỉ được tích hợp khi check xanh, chỉ đụng file của nó, và có file kết quả. Mục nào cần mắt người thì chờ người duyệt tự commit file duyệt.
 
 Tách từ harness của project Animals Survival (Unity). Lõi không còn dính Unity: check `cmd` chạy được mọi lệnh test (pytest, npm test, go test, dotnet test...). Phần Unity và SpacetimeDB vẫn còn, thành phần tuỳ chọn.
