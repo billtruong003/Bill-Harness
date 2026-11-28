@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bill Harness</title>
+<meta name="description" content="Bộ máy chạy việc theo task cho repo git: viết task kèm check, người hoặc agent làm, harness chấm.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f6f2;--panel:#ffffff;--ink:#1d1f23;--muted:#5d6470;--line:#e3e0d8;
+  --accent:#2f6f5e;--accent-soft:#e3f0eb;--code-bg:#f0eee8;--red:#b5473a;--amber:#a8741a;--green:#2f7d4f;
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#15171b;--panel:#1c1f24;--ink:#e7e5df;--muted:#9aa1ab;--line:#2c3037;
+  --accent:#6cc3a6;--accent-soft:#1f3530;--code-bg:#23272e;--red:#e07a6c;--amber:#d9a54a;--green:#6cc38e;
+  --shadow:none;}}
+:root[data-theme="dark"]{
+  --bg:#15171b;--panel:#1c1f24;--ink:#e7e5df;--muted:#9aa1ab;--line:#2c3037;
+  --accent:#6cc3a6;--accent-soft:#1f3530;--code-bg:#23272e;--red:#e07a6c;--amber:#d9a54a;--green:#6cc38e;
+  --shadow:none;}
+*{box-sizing:border-box}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Be Vietnam Pro",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:.88em}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;height:56px;padding:0 20px;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
+.logo{width:26px;height:26px;border-radius:7px;background:var(--accent);display:grid;place-items:center;color:var(--bg);font-size:14px;font-weight:700}
+.top .sp{flex:1}
+.iconbtn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;height:34px;padding:0 12px;
+  font:inherit;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.iconbtn:hover{border-color:var(--accent)}
+#menuBtn{display:none}
+
+/* layout */
+.wrap{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1200px;margin:0 auto}
+nav.side{position:sticky;top:56px;height:calc(100vh - 56px);overflow:auto;padding:24px 16px 40px;border-right:1px solid var(--line)}
+nav.side h4{margin:18px 10px 6px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+nav.side a{display:flex;gap:10px;padding:7px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px}
+nav.side a .n{color:var(--muted);font-variant-numeric:tabular-nums;min-width:18px}
+nav.side a:hover{background:var(--accent-soft)}
+nav.side a.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+nav.side a.on .n{color:var(--accent)}
+main{min-width:0;padding:40px 48px 80px}
+.doc{max-width:780px}
+
+/* doc typography */
+.doc h1{font-size:2rem;line-height:1.2;letter-spacing:-.02em;margin:0 0 20px}
+.doc h2{font-size:1.35rem;margin:40px 0 12px;padding-top:8px;letter-spacing:-.01em}
+.doc h3{font-size:1.1rem;margin:28px 0 8px}
+.doc h2 a.hl,.doc h3 a.hl{opacity:0;margin-left:8px;text-decoration:none;color:var(--muted);font-weight:400}
+.doc h2:hover a.hl,.doc h3:hover a.hl{opacity:1}
+.doc p,.doc li{color:var(--ink)}
+.doc ul,.doc ol{padding-left:1.4em}
+.doc li{margin:4px 0}
+.doc :not(pre)>code{background:var(--code-bg);padding:.12em .38em;border-radius:5px}
+.doc pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow:auto;line-height:1.5;position:relative}
+.doc pre button.copy{position:absolute;top:8px;right:8px;font:12px "Be Vietnam Pro",sans-serif;border:1px solid var(--line);
+  background:var(--panel);color:var(--muted);border-radius:6px;padding:2px 8px;cursor:pointer;opacity:0;transition:opacity .15s}
+.doc pre:hover button.copy{opacity:1}
+.tbl{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.doc table{border-collapse:collapse;width:100%;font-size:14.5px}
+.doc th,.doc td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.doc th{font-weight:600;background:color-mix(in srgb,var(--code-bg) 60%,transparent)}
+.doc tr:last-child td{border-bottom:0}
+.doc blockquote{margin:16px 0;padding:8px 16px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:56px;padding-top:24px;border-top:1px solid var(--line)}
+.pager a{flex:1;max-width:48%;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-decoration:none;color:var(--ink)}
+.pager a:hover{border-color:var(--accent)}
+.pager small{display:block;color:var(--muted);font-size:12.5px}
+.pager .nx{text-align:right;margin-left:auto}
+.edit{margin-top:16px;font-size:13.5px;color:var(--muted)}
+.edit a{color:var(--muted)}
+
+/* home */
+.hero{padding:16px 0 8px}
+.eyebrow{display:inline-block;font-size:13px;font-weight:600;color:var(--accent);background:var(--accent-soft);padding:4px 10px;border-radius:999px}
+.hero h1{font-size:clamp(2rem,4.2vw,3rem);line-height:1.1;letter-spacing:-.03em;margin:16px 0 14px}
+.hero p.lead{font-size:1.15rem;color:var(--muted);max-width:640px;margin:0 0 24px}
+.cta{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--panel)}
+.btn.pri{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.btn:hover{filter:brightness(1.05)}
+section.blk{margin-top:56px}
+section.blk>h2{font-size:1.4rem;letter-spacing:-.01em;margin:0 0 6px}
+section.blk>p.sub{color:var(--muted);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 6px;font-size:1rem}
+.card p{margin:0;color:var(--muted);font-size:14.5px}
+.card .k{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--accent);margin-bottom:8px;display:block}
+a.card{text-decoration:none;color:var(--ink)}
+a.card:hover{border-color:var(--accent)}
+.flow{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;overflow-x:auto}
+.flow svg{display:block;min-width:640px;width:100%;height:auto}
+.flow text{font-family:"Be Vietnam Pro",sans-serif;fill:var(--ink)}
+.flow .st rect{fill:var(--bg);stroke:var(--line)}
+.flow .st.ok rect{fill:var(--accent-soft);stroke:var(--accent)}
+.flow .st.bad rect{stroke:var(--red)}
+.flow .st.wait rect{stroke:var(--amber)}
+.flow .ar{stroke:var(--muted);fill:none;stroke-width:1.4}
+.flow .lb{fill:var(--muted);font-size:12px}
+.steps{counter-reset:s;display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.steps li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.steps li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:14px}
+.steps b{display:block}
+.steps code{background:var(--code-bg);padding:.12em .38em;border-radius:5px}
+.codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.code{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel)}
+.code b{font-family:"JetBrains Mono",monospace;font-size:20px;display:block}
+.code span{color:var(--muted);font-size:14px}
+.c0 b{color:var(--green)}.c1 b{color:var(--red)}.c2 b{color:var(--muted)}.c3 b{color:var(--amber)}
+.loading{color:var(--muted);padding:40px 0}
+footer{color:var(--muted);font-size:13.5px;margin-top:64px;padding-top:20px;border-top:1px solid var(--line)}
+
+@media (max-width:860px){
+  .wrap{grid-template-columns:1fr}
+  #menuBtn{display:inline-flex}
+  nav.side{position:fixed;top:56px;left:0;bottom:0;width:280px;height:auto;background:var(--bg);z-index:15;transform:translateX(-100%);transition:transform .2s;box-shadow:var(--shadow)}
+  body.menu nav.side{transform:none}
+  main{padding:28px 16px 64px}
+  .pager a{max-width:none}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="iconbtn" id="menuBtn" aria-label="Mở mục lục">☰</button>
+  <a class="brand" href="#"><span class="logo">H</span>Bill Harness</a>
+  <span class="sp"></span>
+  <button class="iconbtn" id="themeBtn" aria-label="Đổi sáng tối">◐</button>
+  <a class="iconbtn" href="https://github.com/billtruong003/Bill-Harness">GitHub</a>
+</header>
+<div class="wrap">
+  <nav class="side" id="side"></nav>
+  <main><div class="doc" id="view"><div class="loading">Đang tải…</div></div></main>
+</div>
+
+<template id="home">
+  <div class="hero">
+    <span class="eyebrow">Task · Check · Duyệt</span>
+    <h1>Agent nói “xong”.<br>Harness kiểm xem có xong thật không.</h1>
+    <p class="lead">Bộ máy chạy việc theo task cho một repo git. Bạn viết task kèm cách kiểm. Người hay agent AI làm. Harness chấm, giữ phạm vi file, và chờ người duyệt những gì máy không tự kiểm được.</p>
+    <div class="cta">
+      <a class="btn pri" href="#02_cai_dat">Cài vào project →</a>
+      <a class="btn" href="#01_khai_niem">Đọc khái niệm</a>
+      <a class="btn" href="https://github.com/billtruong003/Bill-Harness/archive/refs/heads/main.zip">Tải về (.zip)</a>
+    </div>
+  </div>
+
+  <section class="blk">
+    <h2>Giải quyết gì</h2>
+    <p class="sub">Mỗi dòng là một lỗi đã gặp thật khi giao việc cho agent.</p>
+    <div class="grid">
+      <div class="card"><span class="k">post</span><h3>Báo xong mà chưa xong</h3><p>Harness tự chạy check và ghi kết quả. Lời của agent không được tính.</p></div>
+      <div class="card"><span class="k">C-SCOPE</span><h3>Sửa lan sang file khác</h3><p>Mọi file đổi từ lúc start phải nằm trong danh sách của task. Lệch một file là đỏ.</p></div>
+      <div class="card"><span class="k">approvals/</span><h3>Tự duyệt cho mình</h3><p>File duyệt phải do người commit. Commit có dòng đồng tác giả của AI thì không tính.</p></div>
+      <div class="card"><span class="k">max_attempts</span><h3>Sửa mãi không xong</h3><p>Đỏ 3 lần thì task bị khoá, phải ghi chẩn đoán. Thêm lượt chỉ khi người mở lại.</p></div>
+      <div class="card"><span class="k">audit · gate</span><h3>Sửa chỗ này hỏng chỗ kia</h3><p>Audit chạy lại check của mọi task đã xong. Cổng phase chỉ qua khi cả phase còn xanh.</p></div>
+      <div class="card"><span class="k">lessons.md</span><h3>Lỗi cũ lặp lại</h3><p>Bài học được đưa vào lời dặn của mọi task sau.</p></div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2>Vòng đời một task</h2>
+    <p class="sub">Mỗi lúc chỉ một task mở. Trạng thái lưu ở <code>harness/state.json</code>, số lượt không bao giờ giảm.</p>
+    <div class="flow">
+      <svg viewBox="0 0 760 230" role="img" aria-label="todo, running, green hoặc chờ người, integrated; đỏ quay về running; đỏ 3 lần thành escalated">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+        <g class="st"><rect x="10" y="80" width="90" height="40" rx="9"/><text x="55" y="105" text-anchor="middle" font-size="14">todo</text></g>
+        <g class="st"><rect x="170" y="80" width="110" height="40" rx="9"/><text x="225" y="105" text-anchor="middle" font-size="14">running</text></g>
+        <g class="st ok"><rect x="380" y="30" width="110" height="40" rx="9"/><text x="435" y="55" text-anchor="middle" font-size="14">green</text></g>
+        <g class="st wait"><rect x="380" y="130" width="130" height="40" rx="9"/><text x="445" y="155" text-anchor="middle" font-size="14">chờ người</text></g>
+        <g class="st ok"><rect x="610" y="80" width="130" height="40" rx="9"/><text x="675" y="105" text-anchor="middle" font-size="14">integrated</text></g>
+        <g class="st bad"><rect x="170" y="180" width="110" height="40" rx="9"/><text x="225" y="205" text-anchor="middle" font-size="14">escalated</text></g>
+        <path class="ar" d="M100 100H168" marker-end="url(#ah)"/><text class="lb" x="134" y="92" text-anchor="middle">start</text>
+        <path class="ar" d="M280 92L378 54" marker-end="url(#ah)"/><text class="lb" x="318" y="62">post xanh</text>
+        <path class="ar" d="M280 108L378 146" marker-end="url(#ah)"/><text class="lb" x="300" y="146">post mã 3</text>
+        <path class="ar" d="M490 54L608 94" marker-end="url(#ah)"/><text class="lb" x="550" y="60">fin.sh</text>
+        <path class="ar" d="M510 148L608 108" marker-end="url(#ah)"/><text class="lb" x="555" y="148">fin.sh*</text>
+        <path class="ar" d="M205 80C190 30 260 30 245 78" marker-end="url(#ah)"/><text class="lb" x="225" y="26" text-anchor="middle">post đỏ: sửa, post lại</text>
+        <path class="ar" d="M210 120V178" marker-end="url(#ah)"/><text class="lb" x="92" y="155">đỏ lần thứ 3</text>
+        <path class="ar" d="M240 178V122" marker-end="url(#ah)"/><text class="lb" x="248" y="155">reopen</text>
+      </svg>
+      <p style="margin:12px 0 0;color:var(--muted);font-size:13.5px">* Task thường chờ người vẫn tích hợp được, mục chờ thành “nợ duyệt”. Cổng phase thì phải được duyệt hẳn mới tích hợp.</p>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2>Mã thoát của check</h2>
+    <p class="sub">Biết ngay lỗi thuộc về ai.</p>
+    <div class="codes">
+      <div class="code c0"><b>0</b><span>Đạt</span></div>
+      <div class="code c1"><b>1</b><span>Đỏ: việc của task chưa đúng</span></div>
+      <div class="code c2"><b>2</b><span>Lỗi môi trường, không trừ lượt</span></div>
+      <div class="code c3"><b>3</b><span>Chờ người duyệt</span></div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2>Mỗi ngày làm gì</h2>
+    <p class="sub">Viết tắt <code>run</code> = <code>powershell -File harness/run.ps1</code> trên Windows, <code>sh harness/run.sh</code> trên macOS/Linux.</p>
+    <ol class="steps">
+      <li><div><b>Chọn task</b><code>run next --phase AUTH</code></div></li>
+      <li><div><b>Mở task, ghi commit gốc</b><code>run start T-AUTH-01</code></div></li>
+      <li><div><b>Lấy lời dặn cho người hoặc agent</b><code>run prompt T-AUTH-01</code></div></li>
+      <li><div><b>Làm việc, viết <code>harness/results/T-AUTH-01.md</code>, commit</b>Bốn mục: Đã làm, Kiểm tra, Lệch, Chưa xong.</div></li>
+      <li><div><b>Tự kiểm, không tính lượt</b><code>run post T-AUTH-01 --dry</code></div></li>
+      <li><div><b>Chấm thật</b><code>run post T-AUTH-01</code></div></li>
+      <li><div><b>Commit, tích hợp, commit trạng thái</b><code>bash harness/tools/fin.sh T-AUTH-01 "đăng nhập"</code></div></li>
+    </ol>
+  </section>
+
+  <section class="blk">
+    <h2>Thử trong 5 phút</h2>
+    <p class="sub">Cần git, Python 3.9+ và pytest. Script tạo một repo tạm và chạy trọn một phase, có cả các trường hợp đỏ cố ý.</p>
+    <pre><code>git clone https://github.com/billtruong003/Bill-Harness.git
+cd Bill-Harness
+bash examples/demo.sh</code></pre>
+  </section>
+
+  <section class="blk">
+    <h2>Tài liệu</h2>
+    <p class="sub">Đọc theo số. Trang 10 chỉ cần cho project Unity.</p>
+    <div class="grid" id="docGrid"></div>
+  </section>
+  <footer>Bill Harness ·<a href="https://github.com/billtruong003/Bill-Harness">mã nguồn</a></footer>
+</template>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script>
+const REPO = "https://github.com/billtruong003/Bill-Harness";
+const DOCS = [
+  ["01_khai_niem", "Khái niệm", "Phase, task, check, trạng thái, cổng"],
+  ["02_cai_dat", "Cài vào project", "10 bước, khoảng 15 phút"],
+  ["03_vong_doi_task", "Vòng đời một task", "Start, post, fin, khi đỏ, khi kẹt"],
+  ["04_viet_task", "Viết task", "T(), C(), nhóm, phụ thuộc, cổng"],
+  ["05_cau_hinh", "Cấu hình", "Từng khoá của config.json"],
+  ["06_loai_check", "Các loại check", "cmd, doc, manual, clip, C-SCOPE"],
+  ["07_duyet_va_cong", "Duyệt và cổng phase", "Dành cho người duyệt"],
+  ["08_bang_lenh", "Bảng lệnh", "Tra nhanh mọi lệnh"],
+  ["09_dung_voi_claude", "Dùng với Claude Code", "CLAUDE.md, auto.ps1, bài học"],
+  ["10_unity", "Project Unity", "Test Unity, Editor đang mở, SpacetimeDB"],
+  ["11_su_co", "Sự cố thường gặp", "Gặp gì, vì sao, làm gì"],
+];
+const ids = DOCS.map(d => d[0]);
+const view = document.getElementById("view"), side = document.getElementById("side");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// Theme
+const root = document.documentElement;
+try { const t = localStorage.getItem("theme"); if (t) root.dataset.theme = t; } catch (e) {}
+document.getElementById("themeBtn").onclick = () => {
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+  try { localStorage.setItem("theme", root.dataset.theme); } catch (e) {}
+};
+document.getElementById("menuBtn").onclick = () => document.body.classList.toggle("menu");
+
+// Sidebar
+side.innerHTML = '<h4>Bắt đầu</h4><a href="#" data-id="">Trang chủ</a><h4>Tài liệu</h4>' +
+  DOCS.map((d, i) => `<a href="#${d[0]}" data-id="${d[0]}"><span class="n">${i + 1}</span>${esc(d[1])}</a>`).join("") +
+  `<h4>Khác</h4><a href="${REPO}/blob/main/examples/demo.sh">examples/demo.sh</a><a href="${REPO}/tree/main/harness">thư mục harness/</a>`;
+
+// Markdown rendering: GitHub-style heading ids, md links become page routes, other relative links go to GitHub.
+const slug = t => t.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s/g, "-");
+let current = "";
+const renderer = new marked.Renderer();
+renderer.heading = (text, level, raw) => {
+  const id = slug(raw);
+  const link = level > 1 ? `<a class="hl" href="#${current}:${id}" aria-label="Liên kết">#</a>` : "";
+  return `<h${level} id="${id}">${text}${link}</h${level}>`;
+};
+renderer.link = (href, title, text) => {
+  let h = href || "";
+  const m = h.match(/^(?:\.\/)?([\w-]+)\.md(?:#(.*))?$/);
+  if (m && ids.includes(m[1])) h = "#" + m[1] + (m[2] ? ":" + m[2] : "");
+  else if (h.startsWith("#")) h = "#" + current + ":" + h.slice(1);
+  else if (!/^[a-z]+:/i.test(h)) h = REPO + "/blob/main/" + new URL(h, "https://x/docs/").pathname.slice(1);
+  const ext = /^https?:/.test(h) ? ' target="_blank" rel="noopener"' : "";
+  return `<a href="${esc(h)}"${title ? ` title="${esc(title)}"` : ""}${ext}>${text}</a>`;
+};
+renderer.table = (header, body) => `<div class="tbl"><table><thead>${header}</thead><tbody>${body}</tbody></table></div>`;
+marked.setOptions({ renderer, gfm: true });
+
+const cache = {};
+async function load(id) {
+  if (!cache[id]) {
+    const r = await fetch(id + ".md", { cache: "no-cache" });
+    if (!r.ok) throw new Error(r.status);
+    cache[id] = await r.text();
+  }
+  return cache[id];
+}
+
+function addCopy() {
+  view.querySelectorAll("pre").forEach(pre => {
+    const b = document.createElement("button");
+    b.className = "copy"; b.textContent = "Chép";
+    b.onclick = () => navigator.clipboard.writeText(pre.innerText.replace(/Chép$/, "").trim())
+      .then(() => { b.textContent = "Đã chép"; setTimeout(() => b.textContent = "Chép", 1200); }).catch(() => {});
+    pre.appendChild(b);
+  });
+}
+
+async function route() {
+  document.body.classList.remove("menu");
+  const [id, anchor] = decodeURIComponent(location.hash.slice(1)).split(":");
+  side.querySelectorAll("a[data-id]").forEach(a => a.classList.toggle("on", a.dataset.id === (ids.includes(id) ? id : "")));
+  if (!ids.includes(id)) {
+    if (current === "home" && id) { const el = document.getElementById(id); if (el) el.scrollIntoView(); return; }
+    current = "home";
+    view.innerHTML = document.getElementById("home").innerHTML;
+    document.getElementById("docGrid").innerHTML = DOCS.map((d, i) =>
+      `<a class="card" href="#${d[0]}"><span class="k">${String(i + 1).padStart(2, "0")}</span><h3>${esc(d[1])}</h3><p>${esc(d[2])}</p></a>`).join("");
+    addCopy();
+    document.title = "Bill Harness";
+    window.scrollTo(0, 0);
+    return;
+  }
+  const changed = current !== id;
+  current = id;
+  if (changed) {
+    view.innerHTML = '<div class="loading">Đang tải…</div>';
+    try {
+      const md = await load(id);
+      const i = ids.indexOf(id), prev = DOCS[i - 1], next = DOCS[i + 1];
+      view.innerHTML = marked.parse(md) +
+        `<div class="pager">${prev ? `<a href="#${prev[0]}"><small>← Trước</small>${esc(prev[1])}</a>` : ""}` +
+        `${next ? `<a class="nx" href="#${next[0]}"><small>Tiếp →</small>${esc(next[1])}</a>` : ""}</div>` +
+        `<div class="edit"><a href="${REPO}/blob/main/docs/${id}.md" target="_blank" rel="noopener">Sửa trang này trên GitHub</a></div>`;
+      addCopy();
+      document.title = DOCS[i][1] + " · Bill Harness";
+    } catch (e) {
+      view.innerHTML = `<p>Không tải được <code>${esc(id)}.md</code>. Mở trực tiếp trên <a href="${REPO}/blob/main/docs/${esc(id)}.md">GitHub</a>.</p>`;
+      return;
+    }
+  }
+  const el = anchor && document.getElementById(anchor);
+  if (el) el.scrollIntoView(); else if (changed) window.scrollTo(0, 0);
+}
+addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
