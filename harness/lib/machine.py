@@ -391,9 +391,17 @@ class Harness:
         if rec["status"] != "escalated" or not a.reason:
             print("reopen chỉ cho task escalated và cần --reason")
             return 1
+        # A task reopened long after its escalation keeps its old base, so C-SCOPE charges it with other tasks' commits
+        # made since then. --base moves the start point (usually HEAD); the escalated work is already committed.
+        if getattr(a, "base", ""):
+            code, out = self.git("rev-parse", "--verify", a.base + "^{commit}")
+            if code != 0:
+                print(f"--base {a.base}: không có commit này")
+                return 1
+            rec["base"] = out.strip()
         rec["extra_attempts"] += 1
         rec["status"] = "running"
-        self.note(a.id, "reopen", reason=a.reason)
+        self.note(a.id, "reopen", reason=a.reason, base=rec["base"])
         self.save()
         print(f"{a.id}: thêm một lượt (tổng lượt cho phép {project.get(self.cfg, 'max_attempts') + rec['extra_attempts']})")
         return 0
@@ -590,7 +598,7 @@ def main(argv=None):
     cmd("post", ID, (("--dry",), {"action": "store_true"}), BATCH)
     cmd("adopt", ID, (("--commit",), {"required": True}), (("--reason",), {"required": True}))
     cmd("mark", ID, (("status",), {}), (("--reason",), {"default": ""}))
-    cmd("reopen", ID, (("--reason",), {"default": ""}))
+    cmd("reopen", ID, (("--reason",), {"default": ""}), (("--base",), {"default": ""}))
     cmd("audit", (("--phase",), {"default": None}), BATCH)
     cmd("gate", (("phase",), {}))
     cmd("server", (("action",), {"choices": ["start", "status", "publish"]}))

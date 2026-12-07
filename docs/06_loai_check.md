@@ -71,11 +71,19 @@ Lấy file mới nhất khớp glob. File phải dài ít nhất `min_seconds` (
 - File duyệt do người commit hợp lệ không tính.
 - Project Unity: file `.meta` cạnh file trong phạm vi được tính là trong phạm vi.
 - Luôn được: file kết quả của chính task, `harness/state.json`, `STATUS.md`, `rules.gen.md`, `lessons.md`, `always_allowed`.
+- Bỏ qua file khớp `scope_ignore` (file công cụ tự ghi lại). Kết quả ghi rõ "N file tự ghi lại, bỏ qua" và liệt kê chúng.
 - Không bao giờ được: `harness/approvals/**`, `harness/thresholds.json`, `harness/baseline/**`, `harness/lib/**`, `harness/tasks/**`, `harness/TASKS.md`.
 
 ## Adapter Unity, .NET, SpacetimeDB
 
 Các check `ut`, `et`, `dt`, `server_build`, `bindings`, `bots`, `regress` cần cấu hình Unity hay SpacetimeDB. Xem [10_unity.md](10_unity.md). Project khác dùng `cmd` thay cho tất cả.
+
+Cách đọc tên test trong `ut`, `et`, `dt`:
+
+- Tên khớp phần cuối của tên đầy đủ: `"HudTests.ShowsHealth"` khớp `Game.Tests.HudTests.ShowsHealth`.
+- Tên lớp (`"HudTests"`) nghĩa là mọi test trong lớp đó. Một test trong lớp đỏ là trượt.
+- Tên khai mà không có trong kết quả, hoặc đỏ: trượt.
+- Test khác cùng lần chạy mà đỏ: mặc định chỉ cảnh báo, ghi vào `harness/logs/other_red.md` (giờ, mã task, tên test, lời báo). Đặt `"other_red": "fail"` thì trượt như cũ.
 
 ## Thêm loại check mới
 

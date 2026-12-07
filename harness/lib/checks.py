@@ -122,7 +122,10 @@ def unity_free(ctx):
 def reopen_editor(ctx):
     if getattr(ctx, "reopen_editor", False) and ctx.cfg.get("unity_cli"):
         ctx.reopen_editor = False
-        ctx.sh([os.path.expandvars(ctx.cfg["unity_cli"]), "open", ctx.root, "--no-banner"], timeout=300)
+        args = [os.path.expandvars(ctx.cfg["unity_cli"]), "open", ctx.root, "--no-banner"]
+        if ctx.cfg.get("unity_headless"):   # Editor không cửa sổ, chờ tới lúc sẵn sàng
+            args += ["--batchmode", "--until-ready", "--timeout", "600"]
+        ctx.sh(args, timeout=700 if ctx.cfg.get("unity_headless") else 300)
 
 
 # ---------------------------------------------------------------- Unity
@@ -148,9 +151,11 @@ def parse_nunit_messages(xml_path):
 
 
 def find_cases(cases, name):
-    """Cases matching 'Method' or 'Class.Method', including parameterised variants."""
+    """Cases matching 'Method' or 'Class.Method', including parameterised variants. Bill 01/12: a bare class name
+    ('LookAtPlayerTests') stands for every test in that class (tasks name classes, not each test)."""
     pat = re.compile(r"(^|\.)" + re.escape(name) + r"(\(|$)")
-    return {k: v for k, v in cases.items() if pat.search(k)}
+    whole = re.compile(r"(^|\.)" + re.escape(name) + r"\.[^.(]+(\(|$)")
+    return {k: v for k, v in cases.items() if pat.search(k) or whole.search(k)}
 
 
 def unity_run_tests(ctx, platform, assembly, category=None, names=None):
@@ -164,9 +169,10 @@ def unity_run_tests(ctx, platform, assembly, category=None, names=None):
             tag += "_" + hashlib.sha1("|".join(names).encode()).hexdigest()[:8]
         xml, log = ctx.log(tag + ".xml"), ctx.log(tag + ".log")
         group = "(" + "|".join(re.escape(n) for n in names) + ")" if names else None
-        if live_wanted(ctx, assembly, category):
+        live = live_wanted(ctx, assembly, category) or (bool(names) and bool(ctx.cfg.get("live_named")))
+        if live:
             live_again(ctx)
-        if live_wanted(ctx, assembly, category) and live_ready(ctx):
+        if live and live_ready(ctx):
             got = live_run_tests(ctx, platform, assembly, category, group, xml, log)
             if got is not None:
                 return live_second_look(ctx, got, platform, assembly, category, xml, log)
@@ -432,7 +438,7 @@ def compile_errors(log_path):
         return sorted({line.strip() for line in f if "error CS" in line})[:20]
 
 
-def names_verdict(cid, cases, names, what, known=None):
+def names_verdict(cid, cases, names, what, known=None, other_red_log=None, strict=False):
     if not names:
         bad = sorted(k for k, v in cases.items() if v != "Passed")
         if not cases:
@@ -463,11 +469,22 @@ def names_verdict(cid, cases, names, what, known=None):
                 waiting[k] = owner
     others = [k for k in others if k not in waiting]
     note = [f"đỏ đã biết, không tính cho task này: {k} (thuộc {t}, đang kẹt chờ người duyệt)" for k, t in sorted(waiting.items())]
-    if missing or failed or others:
+    # A test outside this criterion that broke in the same run is reported and logged (harness/logs/other_red.md) for a
+    # fix of its own, but does not turn the task red: one unrelated flaky test cost a task three posts and 40 minutes
+    # (Animals Survival, 01/12). Whole-suite checks (no names: C-REGRESS, gates) still fail on anything.
+    # other_red_log=None with strict=True keeps the old rule (config "other_red": "fail").
+    if strict and others:
         detail = ([f"chưa có test: {n}" for n in missing] + [f"không đạt: {n}" for n in failed] +
                   [f"test khác cùng lần chạy không đạt: {n}" for n in others[:10]] + note)
-        return result(cid, FAIL, f"{what}: {passed}/{len(names)} đạt" + (f", {len(others)} test khác đỏ" if others else ""), detail)
-    return result(cid, PASS, f"{what}: {passed}/{len(names)} đạt" + (f", {len(waiting)} test đỏ đã biết của task đang kẹt" if waiting else ""), note)
+        return result(cid, FAIL, f"{what}: {passed}/{len(names)} đạt, {len(others)} test khác đỏ", detail)
+    warn = [f"cảnh báo, test khác cùng lần chạy không đạt (ghi vào harness/logs/other_red.md, không tính cho task): {n}" for n in others[:10]]
+    if others and other_red_log:
+        other_red_log(others)
+    if missing or failed:
+        detail = ([f"chưa có test: {n}" for n in missing] + [f"không đạt: {n}" for n in failed] + warn + note)
+        return result(cid, FAIL, f"{what}: {passed}/{len(names)} đạt", detail)
+    return result(cid, PASS, f"{what}: {passed}/{len(names)} đạt" + (f", {len(others)} test khác đỏ (cảnh báo)" if others else "") +
+                  (f", {len(waiting)} test đỏ đã biết của task đang kẹt" if waiting else ""), warn + note)
 
 
 def check_unity_test(ctx, task, chk):
@@ -479,11 +496,21 @@ def check_unity_test(ctx, task, chk):
     names = None
     if chk.get("category") == "Network" and chk["names"]:
         names = list(chk["names"]) + list(ctx.cfg.get("network_smoke", []))
+    elif chk["names"] and not task.get("gate") and not str(task.get("id", "")).endswith("GATE") and ctx.cfg.get("task_tests_only"):
+        # Bill 01/12 (tasks too slow): an offline check runs only this task's tests, all of its checks on the same
+        # assembly and category in one run (the whole offline suite took a batch Unity, closing and reopening the
+        # Editor, for every post). The gates still run the whole suite.
+        same = [n for c in task.get("criteria", []) for k in c.get("checks", [])
+                if k.get("kind") == "unity_test" and k.get("platform") == chk["platform"] and k.get("assembly") == chk["assembly"]
+                and k.get("category") == chk.get("category") for n in k.get("names", [])]
+        names = sorted(set(same))
     run = unity_run_tests(ctx, chk["platform"], chk["assembly"], chk.get("category"), names)
     if run["compile_errors"]:
         return result(cid, FAIL, "lỗi biên dịch Unity", run["compile_errors"])
     known = {n: t for n, t in ctx.known_red.items() if t != task["id"]}
-    r = names_verdict(cid, run["cases"], chk["names"], f"{chk['platform']} {chk['assembly']}", known)
+    r = names_verdict(cid, run["cases"], chk["names"], f"{chk['platform']} {chk['assembly']}", known,
+                      other_red_log=lambda others: log_other_red(ctx, task, others, run.get("messages", {})),
+                      strict=ctx.cfg.get("other_red") == "fail")
     if r["exit"] == FAIL:
         # Why: the failure messages go into the verdict, so a red run explains itself without its log.
         r["detail"] += [f"  {n.split('.')[-1]}: {m}" for n, m in sorted(run.get("messages", {}).items()) if m][:10]
@@ -491,6 +518,16 @@ def check_unity_test(ctx, task, chk):
         r["summary"] += f", {len(run['retried'])} test chạy lại mới đạt"
         r["detail"] += [f"chạy lại mới đạt: {n.split('.')[-2]}.{n.split('.')[-1]}: {m}" for n, m in sorted(run["retried"].items())]
     return r
+
+
+def log_other_red(ctx, task, others, messages):
+    """Tests outside the task that went red in its run: one line each, for a task of their own later."""
+    path = os.path.join(ctx.harness, "logs", "other_red.md")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    stamp = time.strftime("%Y-%m-%d %H:%M")
+    with open(path, "a", encoding="utf8") as f:
+        for n in others:
+            f.write(f"- {stamp} {task.get('id')}: {n}: {messages.get(n, '')}\n")
 
 
 def check_compile(ctx, task, chk=None):
@@ -575,7 +612,8 @@ def check_dotnet_test(ctx, task, chk):
     run_ = ctx.memo(("dotnet", norm(chk["project"]), filt), run)
     if run_["build_failed"]:
         return result(cid, FAIL, "project test không build được", run_["build_failed"])
-    return names_verdict(cid, run_["cases"], chk["names"], f"dotnet {chk['project']}")
+    return names_verdict(cid, run_["cases"], chk["names"], f"dotnet {chk['project']}",
+                         other_red_log=lambda others: log_other_red(ctx, task, others, {}), strict=ctx.cfg.get("other_red") == "fail")
 
 
 def build_module(ctx, module):
@@ -814,11 +852,16 @@ def scope_violations(paths, task, approved=()):
 def check_scope(ctx, task, base):
     cid = "C-SCOPE"
     paths = changed_files(ctx, base, task["id"])
+    # Files a tool rewrites by itself whenever it loads them (Unity materials of some packs, editor settings, lock files
+    # touched by an install) are no task's work: config "scope_ignore" (older name "scope_unity_rewrites").
+    ignore = list(ctx.cfg.get("scope_ignore") or []) + list(ctx.cfg.get("scope_unity_rewrites") or [])
+    ignored = [p for p in paths if ignore and match_any(p, ignore)]
+    paths = [p for p in paths if p not in ignored]
     approved = {p for p in paths if match_any(p, ["harness/approvals/**"]) and approvals._provenance(ctx.root, p, project.get(ctx.cfg, "ai_trailer"))[0]}
     bad = scope_violations(paths, task, approved)
     if bad:
         return result(cid, FAIL, f"{len(bad)} file ngoài phạm vi của task", bad[:30])
-    return result(cid, PASS, f"{len(paths)} file đổi, đều trong phạm vi")
+    return result(cid, PASS, f"{len(paths)} file đổi, đều trong phạm vi" + (f" ({len(ignored)} file tự ghi lại, bỏ qua)" if ignored else ""), ignored[:10])
 
 
 def check_result(ctx, task):

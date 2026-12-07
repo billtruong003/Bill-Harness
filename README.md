@@ -74,6 +74,8 @@ harness-kit/
 | 10 | [Project Unity](docs/10_unity.md) | Chỉ khi project là Unity hoặc dùng SpacetimeDB |
 | 11 | [Sự cố thường gặp](docs/11_su_co.md) | Khi có gì đó không chạy |
 
+Project nhiều test, mỗi task chạy chậm: xem [Chạy nhanh khi project nhiều test](docs/05_cau_hinh.md#chạy-nhanh-khi-project-nhiều-test) (task chỉ chạy test của nó, test đỏ chỗ khác chỉ cảnh báo, cổng vẫn chạy cả bộ).
+
 ## Yêu cầu
 
 - Git, Python 3.9+ (chỉ dùng thư viện chuẩn).
@@ -86,4 +88,4 @@ harness-kit/
 powershell -File harness/test.ps1
 ```
 
-Lệnh này chạy 97 test của chính harness trên các repo git tạm, không cần Unity hay server.
+Lệnh này chạy 105 test của chính harness trên các repo git tạm, không cần Unity hay server.

@@ -55,6 +55,10 @@ class Parsing(Base):
         self.assertEqual(["A.B.Rooms.CreateJoinLeave"], sorted(checks.find_cases(cases, "CreateJoinLeave")))
         self.assertEqual(2, len(checks.find_cases(cases, "Rooms.Full")))
         self.assertEqual({}, checks.find_cases(cases, "Join"), "a prefix of a name is not that test")
+        # Bill 01/12: a class name stands for every test in it.
+        many = {"A.B.Cls.One": "Passed", "A.B.Cls.Two(3)": "Failed", "A.B.Other.One": "Passed", "A.B.ClsX.One": "Passed"}
+        self.assertEqual(["A.B.Cls.One", "A.B.Cls.Two(3)"], sorted(checks.find_cases(many, "Cls")))
+        self.assertEqual(checks.FAIL, checks.names_verdict("X", many, ["Cls"], "w")["exit"], "one of the class failed")
 
     def test_verdict_separates_missing_failed_and_passed(self):
         cases = checks.parse_nunit(self.put("r.xml", NUNIT))
@@ -63,8 +67,12 @@ class Parsing(Base):
         self.assertIn("chưa có test: NotWritten", r["detail"])
         self.assertIn("không đạt: Rooms.Full", r["detail"])
         r = checks.names_verdict("X", cases, ["CreateJoinLeave"], "w")
-        self.assertEqual(checks.FAIL, r["exit"], "the named test passed but another test of the same run failed")
-        self.assertTrue(any("test khác cùng lần chạy" in d and "Rooms.Full" in d for d in r["detail"]), r["detail"])
+        # Bill 01/12: another test of the same run that failed is a warning (and logged), not this check's red.
+        self.assertEqual(checks.PASS, r["exit"], "the named test passed; another test of the same run failed: a warning")
+        self.assertTrue(any("cảnh báo" in d and "test khác cùng lần chạy" in d and "Rooms.Full" in d for d in r["detail"]), r["detail"])
+        logged = []
+        checks.names_verdict("X", cases, ["CreateJoinLeave"], "w", other_red_log=logged.extend)
+        self.assertTrue(any("Rooms.Full" in n for n in logged), "and handed to the log")
         self.assertEqual(checks.PASS, checks.names_verdict("X", {"A.Ok": "Passed", "A.Later": "Skipped"}, ["Ok"], "w")["exit"])
 
     def test_known_red_of_an_escalated_task_is_named_not_counted(self):
@@ -73,9 +81,11 @@ class Parsing(Base):
         r = checks.names_verdict("X", {k: v for k, v in cases.items() if "Broke" not in k}, ["Hub.Ok"], "w", known)
         self.assertEqual(checks.PASS, r["exit"])
         self.assertTrue(any("T-LAB-22" in d for d in r["detail"]))
-        # Anything else that breaks still fails the check, and without the list nothing is let through.
-        self.assertEqual(checks.FAIL, checks.names_verdict("X", cases, ["Hub.Ok"], "w", known)["exit"])
-        self.assertEqual(checks.FAIL, checks.names_verdict("X", {k: v for k, v in cases.items() if "Broke" not in k}, ["Hub.Ok"], "w")["exit"])
+        # Anything else that breaks is a warning (Bill 01/12), and without the list the escalated one is too.
+        r = checks.names_verdict("X", cases, ["Hub.Ok"], "w", known)
+        self.assertEqual(checks.PASS, r["exit"]); self.assertTrue(any("cảnh báo" in d and "Other.Broke" in d for d in r["detail"]))
+        r = checks.names_verdict("X", {k: v for k, v in cases.items() if "Broke" not in k}, ["Hub.Ok"], "w")
+        self.assertEqual(checks.PASS, r["exit"]); self.assertTrue(any("cảnh báo" in d and "DrawCallsUnder150" in d for d in r["detail"]))
         # The task's own named test is never excused by the list.
         self.assertEqual(checks.FAIL, checks.names_verdict("X", cases, ["LabPerfTests.DrawCallsUnder150"], "w", known)["exit"])
 
@@ -107,7 +117,7 @@ class UnityChecks(Base):
         ctx = self.ctx(sh)
         a = checks.run_one(ctx, self.task, ut("Net.Tests", "CreateJoinLeave"))
         b = checks.run_one(ctx, self.task, ut("Net.Tests", "Rooms.Full"))
-        self.assertEqual((checks.FAIL, checks.FAIL), (a["exit"], b["exit"]))   # a: its test passed, Rooms.Full(21) in the same run did not
+        self.assertEqual((checks.PASS, checks.FAIL), (a["exit"], b["exit"]))   # a: its test passed (Rooms.Full(21) in the same run: a warning); b: its own test failed
         self.assertTrue(any("Rooms.Full" in d for d in a["detail"]), a["detail"])
         self.assertEqual(1, sum(1 for c in sh.calls if "-runTests" in c))
 
@@ -192,7 +202,7 @@ class UnityChecks(Base):
     def test_network_run_goes_to_the_open_editor_with_the_same_filter(self):
         sh, ctx = self.live()
         r = checks.run_one(ctx, self.task, ut("Net.Tests", "CreateJoinLeave", category="Network"))
-        self.assertEqual(checks.FAIL, r["exit"], "Rooms.Full(21) failed in the same run")
+        self.assertEqual(checks.PASS, r["exit"], "Rooms.Full(21) failed in the same run: a warning, not red (Bill 01/12)")
         self.assertFalse(any("-runTests" in c for c in sh.calls), "no second Unity")
         call = next(x for c in sh.calls for x in c if "HarnessTests.Run" in x)
         self.assertIn('@"PlayMode", @"Net.Tests", @"Network", @"(CreateJoinLeave)"', call)
@@ -358,7 +368,7 @@ class OtherChecks(Base):
             return 0, ""
         ctx = self.ctx(Fake(on))
         burst = checks.run_one(ctx, self.task, dt("Server/Tests/X/X.csproj", "AllowsBurst"))
-        self.assertEqual(checks.FAIL, burst["exit"], "AllowsBurst passed but BlocksFlood failed in the same run")
+        self.assertEqual(checks.PASS, burst["exit"], "AllowsBurst passed; BlocksFlood failed in the same run: a warning (Bill 01/12)")
         self.assertTrue(any("BlocksFlood" in d for d in burst["detail"]), burst["detail"])
         self.assertEqual(checks.FAIL, checks.run_one(ctx, self.task, dt("Server/Tests/X/X.csproj", "BlocksFlood"))["exit"])
 

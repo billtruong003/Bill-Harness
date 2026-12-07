@@ -13,6 +13,10 @@ OUT="$ROOT/harness/logs/ut"; mkdir -p "$OUT"
 UNITY="${UNITY_EXE:-$(python -c "import json,os,sys; print(os.path.expandvars(json.load(open(sys.argv[1]))['unity']))" "$ROOT/harness/config.json")}"
 CLI="$LOCALAPPDATA/Unity/bin/unity.exe"
 WIN_ROOT="$(cygpath -w "$ROOT" 2>/dev/null || echo "$ROOT")"
+# Unity batch là một Editor thứ hai (8 GB trở lên): chỉ chạy khi còn đủ RAM. UT_NEED_GB đổi ngưỡng, RAM_GUARD=0 bỏ qua.
+bash "$ROOT/harness/tools/ram_guard.sh" "${UT_NEED_GB:-16}" 300 || exit 3
+# Mở lại Editor không cửa sổ (headless) khi config có "unity_headless": true hoặc UNITY_HEADLESS=1.
+HEADLESS="${UNITY_HEADLESS:-$(python -c "import json,sys; print(1 if json.load(open(sys.argv[1])).get('unity_headless') else 0)" "$ROOT/harness/config.json" 2>/dev/null)}"
 args=(-batchmode -projectPath "$WIN_ROOT" -runTests -testPlatform "$1" -testFilter "$2" -testResults "$OUT/ut.xml" -logFile "$OUT/ut.log")
 [ -n "$3" ] && args+=(-testCategory "$3")
 rm -f "$OUT/ut.xml"
@@ -52,6 +56,10 @@ PY
 # The Editor comes back before this script ends (27/11: it used to open in the background, and a harness post started
 # right after met it half open: two Unitys on one project, 40 minutes lost).
 if [ $reopen = 1 ]; then
-  "$CLI" open "$WIN_ROOT" --no-banner >/dev/null 2>&1
+  if [ "$HEADLESS" = 1 ]; then
+    "$CLI" open "$WIN_ROOT" --batchmode --until-ready --timeout 600 --no-banner >/dev/null 2>&1
+  else
+    "$CLI" open "$WIN_ROOT" --no-banner >/dev/null 2>&1
+  fi
   "$CLI" status --project-path "$WIN_ROOT" --until-ready --timeout 600 --no-banner >/dev/null 2>&1
 fi

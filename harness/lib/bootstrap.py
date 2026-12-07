@@ -58,11 +58,14 @@ def env_items(h):
 
 def _unity_env_items(h):
     items = []
-    code, out = _run(["dotnet", "--list-sdks"])
-    items.append((".NET SDK 10", code == 0 and re.search(r"^10\.", out, re.M) is not None, "cài .NET 10 SDK"))
-    code, out = _run([_spacetime(h), "--version"])
-    m = re.search(r"tool version (\d+)\.(\d+)", out)
-    items.append(("spacetime CLI >= 2.15", bool(m) and (int(m.group(1)), int(m.group(2))) >= (2, 15), "spacetime version upgrade"))
+    if h.cfg.get("spacetime"):   # .NET + SpacetimeDB only for projects that use them (a Unity-only project crashed here)
+        code, out = _run(["dotnet", "--list-sdks"])
+        items.append((".NET SDK 10", code == 0 and re.search(r"^10\.", out, re.M) is not None, "cài .NET 10 SDK"))
+        code, out = _run([_spacetime(h), "--version"])
+        m = re.search(r"tool version (\d+)\.(\d+)", out)
+        items.append(("spacetime CLI >= 2.15", bool(m) and (int(m.group(1)), int(m.group(2))) >= (2, 15), "spacetime version upgrade"))
+    if not h.cfg.get("unity"):
+        return items
     items.append(("Unity editor", os.path.isfile(os.path.expandvars(h.cfg["unity"])), "sửa đường dẫn 'unity' trong harness/config.json"))
     locked = os.path.exists(os.path.join(h.root, "Temp", "UnityLockfile")) and "Unity.exe" in _run(["tasklist", "/FI", "IMAGENAME eq Unity.exe", "/NH"])[1]
     items.append(("không Editor nào đang mở project", not locked, "đóng Unity Editor (check chạy Unity ở chế độ batch)"))

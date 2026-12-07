@@ -95,3 +95,146 @@ class AlwaysAllowed(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FasterTasks(Base):
+    """The 'too many tests' fixes: a task runs its own tests, other reds are a warning, files a tool rewrites by
+    itself are not charged to the task. Gates keep the full suite."""
+
+    def fake_run(self, cases, messages=None):
+        seen = []
+
+        def run(ctx, platform, assembly, category=None, names=None):
+            seen.append(names)
+            return {"cases": cases, "compile_errors": [], "messages": messages or {}}
+        return seen, run
+
+    def unity_task(self, tid="T-A-01", gate=False):
+        from dsl import ut
+        return Task(tid, "t", "A", 1, "S", gate=gate, work="w", criteria=[
+            C("hud", ut("Game.Tests", "HudTests.ShowsHealth")),
+            C("ammo", ut("Game.Tests", "AmmoTests")),
+            C("other asm", ut("Other.Tests", "X.Y"))])
+
+    def test_task_tests_only_runs_the_tasks_named_tests_of_that_assembly_in_one_run(self):
+        seen, fake = self.fake_run({"Game.Tests.HudTests.ShowsHealth": "Passed", "Game.Tests.AmmoTests.Reload": "Passed"})
+        old, checks.unity_run_tests = checks.unity_run_tests, fake
+        try:
+            task = self.unity_task()
+            chk = task["criteria"][0]["checks"][0]
+            r = checks.run_one(self.ctx(task_tests_only=True), task, chk)
+            self.assertEqual(checks.PASS, r["exit"], r)
+            self.assertEqual([["AmmoTests", "HudTests.ShowsHealth"]], seen, "both names of Game.Tests, not Other.Tests")
+            seen.clear()
+            checks.run_one(self.ctx(), task, chk)
+            self.assertEqual([None], seen, "without the switch: the whole assembly")
+            seen.clear()
+            gate = self.unity_task("T-A-GATE", gate=True)
+            checks.run_one(self.ctx(task_tests_only=True), gate, gate["criteria"][0]["checks"][0])
+            self.assertEqual([None], seen, "a gate always runs everything")
+        finally:
+            checks.unity_run_tests = old
+
+    def test_other_red_is_a_warning_logged_to_other_red_md_unless_config_says_fail(self):
+        cases = {"Game.Tests.HudTests.ShowsHealth": "Passed", "Game.Tests.OldTests.Flaky": "Failed"}
+        seen, fake = self.fake_run(cases, {"Game.Tests.OldTests.Flaky": "expected 3 got 2"})
+        old, checks.unity_run_tests = checks.unity_run_tests, fake
+        try:
+            task = self.unity_task()
+            chk = task["criteria"][0]["checks"][0]
+            r = checks.run_one(self.ctx(), task, chk)
+            self.assertEqual(checks.PASS, r["exit"], r)
+            self.assertIn("cảnh báo", r["summary"])
+            log = os.path.join(self.p.harness, "logs", "other_red.md")
+            with open(log, encoding="utf8") as f:
+                text = f.read()
+            self.assertIn("T-A-01", text)
+            self.assertIn("OldTests.Flaky", text)
+            self.assertIn("expected 3 got 2", text)
+            strict = checks.run_one(self.ctx(other_red="fail"), task, chk)
+            self.assertEqual(checks.FAIL, strict["exit"], "other_red=fail keeps the old strict rule")
+        finally:
+            checks.unity_run_tests = old
+
+    def test_named_test_red_still_fails(self):
+        seen, fake = self.fake_run({"Game.Tests.HudTests.ShowsHealth": "Failed"})
+        old, checks.unity_run_tests = checks.unity_run_tests, fake
+        try:
+            task = self.unity_task()
+            self.assertEqual(checks.FAIL, checks.run_one(self.ctx(), task, task["criteria"][0]["checks"][0])["exit"])
+        finally:
+            checks.unity_run_tests = old
+
+    def test_scope_ignore_drops_files_a_tool_rewrites_by_itself(self):
+        base = self.p.git("rev-parse", "HEAD").strip()
+        self.p.write("docs/one.md", "hello")
+        self.p.write("Assets/Packs/Mat.mat", "rewritten on load")
+        self.p.commit("T-A-01: one")
+        task = Task("T-A-01", "t", "A", 1, "S", new=["docs/one.md"], work="w", criteria=[])
+        self.assertEqual(checks.FAIL, checks.check_scope(self.ctx(), task, base)["exit"])
+        r = checks.check_scope(self.ctx(scope_ignore=["Assets/Packs/**"]), task, base)
+        self.assertEqual(checks.PASS, r["exit"], r)
+        self.assertIn("1 file tự ghi lại", r["summary"])
+        self.assertEqual(checks.PASS, checks.check_scope(self.ctx(scope_unity_rewrites=["**/*.mat"]), task, base)["exit"],
+                         "the older key name still works")
+
+    def test_three_digit_ids(self):
+        self.assertTrue(tasks.ID_RE.match("T-LAB-104"))
+        self.assertTrue(tasks.ID_RE.match("T-A-01"))
+        self.assertTrue(tasks.ID_RE.match("T-A-GATE"))
+        self.assertFalse(tasks.ID_RE.match("T-A-1"))
+        self.assertFalse(tasks.ID_RE.match("T-A-1000"))
+
+
+class BootstrapUnityOnly(Base):
+    def test_unity_without_spacetime_does_not_ask_for_dotnet_or_spacetime(self):
+        class H:
+            root = self.p.root
+            cfg = {"unity": "C:/nowhere/Unity.exe"}
+        names = [n for n, _, _ in bootstrap._unity_env_items(H)]
+        self.assertEqual(["Unity editor", "không Editor nào đang mở project"], names)
+
+        class NoUnity:
+            root = self.p.root
+            cfg = {}
+        self.assertEqual([], bootstrap._unity_env_items(NoUnity))
+
+
+class ReopenBase(unittest.TestCase):
+    def setUp(self):
+        from tests.support import Project as P
+        self.p = P()
+
+    def tearDown(self):
+        self.p.close()
+
+    def escalate(self):
+        self.assertEqual(0, self.p.run("start", "T-A-01")[0])
+        for _ in range(3):
+            self.p.run("post", "T-A-01")
+        self.assertEqual("escalated", self.p.status("T-A-01"))
+
+    def test_reopen_base_moves_the_start_point_and_refuses_an_unknown_commit(self):
+        self.escalate()
+        self.p.write("docs/elsewhere.md", "another task's work")
+        self.p.commit("other work")
+        head = self.p.git("rev-parse", "HEAD").strip()
+        self.assertEqual(1, self.p.run("reopen", "T-A-01", "--reason", "r", "--base", "nope123")[0])
+        self.assertEqual("escalated", self.p.status("T-A-01"), "a bad --base changes nothing")
+        self.assertEqual(0, self.p.run("reopen", "T-A-01", "--reason", "r", "--base", "HEAD")[0])
+        rec = self.p.harness_obj().state["tasks"]["T-A-01"]
+        self.assertEqual(head, rec["base"])
+        self.assertEqual("running", rec["status"])
+
+
+class HeadlessReopen(Base):
+    def test_reopen_editor_adds_batchmode_only_when_configured(self):
+        for headless, want in ((False, False), (True, True)):
+            ctx = self.ctx(unity_cli="unity.exe", unity_headless=headless)
+            calls = []
+            ctx.sh = lambda args, timeout=None: calls.append(args) or (0, "")
+            ctx.reopen_editor = True
+            checks.reopen_editor(ctx)
+            self.assertEqual(want, "--batchmode" in calls[0], calls)
+            checks.reopen_editor(ctx)
+            self.assertEqual(1, len(calls), "reopens once")

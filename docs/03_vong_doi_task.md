@@ -138,6 +138,12 @@ Không dùng `fin.sh` cũng được: tự commit, chạy `run integrate T-AUTH-
    run reopen T-AUTH-01 --reason "check đo sai đơn vị, đã sửa ở harness: commit abc123"
    ```
 
+   Task kẹt lâu rồi mới mở lại thì commit gốc của nó đã cũ, và C-SCOPE tính cả commit của task khác làm từ đó. Thêm `--base HEAD` để dời gốc về hiện tại (việc cũ của task đã commit rồi):
+
+   ```powershell
+   run reopen T-AUTH-01 --reason "mở lại sau khi sửa server" --base HEAD
+   ```
+
 Test nào đỏ vì một task đang kẹt thì được ghi tên là "đỏ đã biết" ở các task khác, không tính là lỗi của chúng.
 
 ## Bỏ task, nhận việc cũ

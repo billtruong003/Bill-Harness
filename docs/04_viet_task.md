@@ -76,7 +76,7 @@ Các loại check: [06_loai_check.md](06_loai_check.md).
 
 | Lỗi in ra | Sửa |
 |---|---|
-| `mã sai dạng` | dùng `T-AUTH-01`, `T-AUTH-GATE` |
+| `mã sai dạng` | dùng `T-AUTH-01`, `T-AUTH-104` (2 hoặc 3 chữ số), `T-AUTH-GATE` |
 | `mã không khớp phase` | phần giữa của mã phải là `key` của phase |
 | `phụ thuộc X phải ở nhóm trước` | tăng `group` của task phụ thuộc |
 | hai task cùng nhóm chung file | đổi nhóm, hoặc tách file |

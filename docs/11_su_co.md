@@ -28,7 +28,7 @@
 powershell -File harness/test.ps1
 ```
 
-Lệnh chạy 97 test trên các repo tạm. Sửa `harness/lib/` thì chạy lại lệnh này trước khi commit `harness:`.
+Lệnh chạy 105 test trên các repo tạm. Sửa `harness/lib/` thì chạy lại lệnh này trước khi commit `harness:`.
 
 ## Thử lại toàn bộ vòng
 

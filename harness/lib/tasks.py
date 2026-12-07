@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HARNESS = os.path.dirname(HERE)
 ROOT = os.path.dirname(HARNESS)
 TASK_DIR = os.path.join(HARNESS, "tasks")
-ID_RE = re.compile(r"^T-[A-Z0-9]+-(\d{2}|GATE)$")
+ID_RE = re.compile(r"^T-[A-Z0-9]+-(\d{2,3}|GATE)$")   # three digits once a phase passes 99 (T-LAB-100); ids sort inside a group only
 
 # Paths any task may write besides its own files.
 ALWAYS_ALLOWED = [

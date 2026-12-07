@@ -23,7 +23,7 @@
 | `run post ID` | chấm thật. Thoát 0 xanh, 1 đỏ, 2 lỗi môi trường, 3 chờ người |
 | `run integrate ID` | tích hợp task xanh hay chờ người (cổng phải xanh). Cây phải sạch |
 | `bash harness/tools/fin.sh ID "mô tả"` | commit việc, integrate, commit state |
-| `run reopen ID --reason "..."` | thêm một lượt cho task kẹt |
+| `run reopen ID --reason "..." [--base HEAD]` | thêm một lượt cho task kẹt. `--base` dời commit gốc |
 | `run mark ID not-applicable --reason "..."` | bỏ task |
 | `run adopt ID[,ID2] --commit SHA --reason "..."` | nhận việc làm trước khi có harness (check vẫn phải qua) |
 

@@ -16,6 +16,8 @@ Khoá thiếu thì dùng giá trị mặc định. Khoá bắt đầu bằng `_`
 | `generic_checks` | `[]` | check tự thêm cho mọi task đụng file khớp (xem dưới) |
 | `test_sources` | xem dưới | nơi tìm tên test để cảnh báo check "không có răng" |
 | `bootstrap` | `{}` | mục kiểm môi trường theo giai đoạn (xem dưới) |
+| `scope_ignore` | `[]` | glob: file một công cụ tự ghi lại mỗi lần mở (material của pack, settings của editor) không tính vào C-SCOPE. Tên cũ `scope_unity_rewrites` vẫn đọc |
+| `other_red` | `"warn"` | test **ngoài** tiêu chí của task mà đỏ cùng lần chạy: `"warn"` chỉ cảnh báo và ghi vào `harness/logs/other_red.md`; `"fail"` đánh trượt như bản cũ |
 
 ## `generic_checks`
 
@@ -78,6 +80,20 @@ Chỉ cần khi project là Unity hay có server SpacetimeDB. Xem [10_unity.md](
 | `bots_dll` | công cụ đo tải cho check `bots` |
 | `seed_config`, `seed_sql`, `server_probe_sql` | dữ liệu mồi sau `server publish` |
 
+## Chạy nhanh khi project nhiều test
+
+Project càng lớn thì mỗi lần `post` chạy cả bộ test càng lâu, và một test đỏ sẵn ở chỗ khác làm trượt task không liên quan. Mấy khoá này sinh ra từ đúng chuyện đó (Animals Survival, 01/12):
+
+| Khoá | Mặc định | Nghĩa |
+|---|---|---|
+| `task_tests_only` | `false` | task thường chỉ chạy đúng các test nó khai. Mọi check của task cùng assembly và category gộp vào một lần chạy. Cổng (`gate=True` hoặc mã `-GATE`) vẫn chạy cả bộ |
+| `live_named` | `false` | khi có tên test, chạy ngay trong Editor đang mở thay vì mở Unity batch (cần `live_tests.runner`) |
+| `other_red` | `"warn"` | xem bảng trên. Tên test khai mà đỏ hay không chạy thì vẫn trượt |
+| `scope_ignore` | `[]` | xem bảng trên |
+| `unity_headless` | `false` | lúc mở lại Editor sau lượt batch thì mở không cửa sổ (`--batchmode --until-ready`) |
+
+Quy trình đi kèm: người điều phối tự chạy cả bộ test một lần sau mỗi 3–4 task, và cổng phase chạy cả bộ. Test đỏ ghi trong `other_red.md` thì dọn bằng một task riêng, không bắt task đang làm gánh. C-REGRESS và cổng không nới gì: đỏ là trượt.
+
 ## Biến môi trường
 
 | Biến | Nghĩa |
@@ -85,3 +101,8 @@ Chỉ cần khi project là Unity hay có server SpacetimeDB. Xem [10_unity.md](
 | `HARNESS_STATE` (hoặc `GR_STATE`) | dùng file state khác, để thử mà không đụng state thật |
 | `HARNESS_COAUTHOR` | dòng đồng tác giả trong commit của `fin.sh`. Đặt rỗng thì không ghi |
 | `PYTHON` | python dùng cho `run.sh` và `fin.sh` |
+| `UNITY_HEADLESS` | `1`: `ut.sh` mở lại Editor không cửa sổ (giống khoá `unity_headless`) |
+| `RAM_GUARD` | `0`: bỏ qua bước chờ RAM của `ut.sh` / `lt.sh` |
+| `UT_NEED_GB`, `LT_NEED_GB` | số GB RAM trống cần trước khi chạy (mặc định 16 và 12) |
+| `LT_STALL` | số giây Editor.log đứng yên thì `lt.sh` coi lượt chạy là chết (mặc định 900) |
+| `UNITY_EDITOR_LOG` | đường dẫn Editor.log nếu không ở chỗ mặc định |
