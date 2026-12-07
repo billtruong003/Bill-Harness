@@ -37,7 +37,7 @@ Những điều đã đo hay thử thật, kèm nguồn. Agent tin mục này h�
 
 ## 6. Cách chạy một task
 
-Xem `docs/03_vong_doi_task.md` trong bộ harness-kit, tóm tắt:
+Xem `docs/vi/04-user-guide.md` (bản tiếng Anh: `docs/en/04-user-guide.md`) trong bộ harness-kit, tóm tắt:
 
 ```
 run.ps1 next --phase EX          # task nào mở được

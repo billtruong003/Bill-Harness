@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bill Harness</title>
-<meta name="description" content="Bộ máy chạy việc theo task cho repo git: viết task kèm check, người hoặc agent làm, harness chấm.">
+<meta name="description" content="A task harness for a git repo: write tasks with checks, a person or an AI agent does the work, the harness verifies it.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -132,37 +132,129 @@ footer{color:var(--muted);font-size:13.5px;margin-top:64px;padding-top:20px;bord
 </head>
 <body>
 <header class="top">
-  <button class="iconbtn" id="menuBtn" aria-label="Mở mục lục">☰</button>
-  <a class="brand" href="#"><span class="logo">H</span>Bill Harness</a>
+  <button class="iconbtn" id="menuBtn" aria-label="Menu">☰</button>
+  <a class="brand" id="brand" href="#"><span class="logo">H</span>Bill Harness</a>
   <span class="sp"></span>
-  <button class="iconbtn" id="themeBtn" aria-label="Đổi sáng tối">◐</button>
+  <button class="iconbtn" id="langBtn" title="English / Tiếng Việt">EN · VI</button>
+  <button class="iconbtn" id="themeBtn" aria-label="Light / dark">◐</button>
   <a class="iconbtn" href="https://github.com/billtruong003/Bill-Harness">GitHub</a>
 </header>
 <div class="wrap">
   <nav class="side" id="side"></nav>
-  <main><div class="doc" id="view"><div class="loading">Đang tải…</div></div></main>
+  <main><div class="doc" id="view"><div class="loading">…</div></div></main>
 </div>
 
-<template id="home">
+<template id="home-en">
+  <div class="hero">
+    <span class="eyebrow">Tasks · Checks · Approval</span>
+    <h1>The agent says "done".<br>The harness checks whether it really is.</h1>
+    <p class="lead">A folder you copy into a git repo. You write tasks, each with the commands that prove it is done. You or an AI agent does the work. The harness runs the checks, keeps each task inside its own files, and waits for a person on the things a machine can't judge.</p>
+    <div class="cta">
+      <a class="btn pri" href="#en/03-getting-started">Get started →</a>
+      <a class="btn" href="#en/01-what-and-why">What is it?</a>
+      <a class="btn" href="https://github.com/billtruong003/Bill-Harness/archive/refs/heads/main.zip">Download (.zip)</a>
+    </div>
+  </div>
+
+  <section class="blk">
+    <h2>What it fixes</h2>
+    <p class="sub">Each card is a problem that really happened when handing work to an agent.</p>
+    <div class="grid">
+      <div class="card"><span class="k">post</span><h3>"Done" when it isn't</h3><p>The harness runs the checks itself and records the result. The agent's word doesn't count.</p></div>
+      <div class="card"><span class="k">C-SCOPE</span><h3>Edits spill into other files</h3><p>Every file changed since start must be on the task's list. One file outside it and the task is red.</p></div>
+      <div class="card"><span class="k">approvals/</span><h3>Approving its own work</h3><p>Approval files must be committed by a person. A commit with an AI co-author line doesn't count.</p></div>
+      <div class="card"><span class="k">max_attempts</span><h3>Endless fixing</h3><p>Red 3 times and the task is locked until someone writes a diagnosis and reopens it.</p></div>
+      <div class="card"><span class="k">audit · gate</span><h3>Fix one thing, break another</h3><p>Audit re-runs the checks of every finished task. The phase gate only passes while the whole phase is green.</p></div>
+      <div class="card"><span class="k">lessons.md</span><h3>Same mistake twice</h3><p>Lessons go into the instructions of every later task.</p></div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2>A task's life</h2>
+    <p class="sub">State lives in <code>harness/state.json</code>, history in git. The attempt count never goes down.</p>
+    <div class="flow">
+      <svg viewBox="0 0 760 230" role="img" aria-label="todo, running, green or pending-human, integrated; red goes back to running; red 3 times becomes escalated">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+        <g class="st"><rect x="10" y="80" width="90" height="40" rx="9"/><text x="55" y="105" text-anchor="middle" font-size="14">todo</text></g>
+        <g class="st"><rect x="170" y="80" width="110" height="40" rx="9"/><text x="225" y="105" text-anchor="middle" font-size="14">running</text></g>
+        <g class="st ok"><rect x="380" y="30" width="110" height="40" rx="9"/><text x="435" y="55" text-anchor="middle" font-size="14">green</text></g>
+        <g class="st wait"><rect x="380" y="130" width="130" height="40" rx="9"/><text x="445" y="155" text-anchor="middle" font-size="14">pending-human</text></g>
+        <g class="st ok"><rect x="610" y="80" width="130" height="40" rx="9"/><text x="675" y="105" text-anchor="middle" font-size="14">integrated</text></g>
+        <g class="st bad"><rect x="170" y="180" width="110" height="40" rx="9"/><text x="225" y="205" text-anchor="middle" font-size="14">escalated</text></g>
+        <path class="ar" d="M100 100H168" marker-end="url(#ah)"/><text class="lb" x="134" y="92" text-anchor="middle">start</text>
+        <path class="ar" d="M280 92L378 54" marker-end="url(#ah)"/><text class="lb" x="318" y="62">post: pass</text>
+        <path class="ar" d="M280 108L378 146" marker-end="url(#ah)"/><text class="lb" x="296" y="146">post: exit 3</text>
+        <path class="ar" d="M490 54L608 94" marker-end="url(#ah)"/><text class="lb" x="550" y="60">fin.sh</text>
+        <path class="ar" d="M510 148L608 108" marker-end="url(#ah)"/><text class="lb" x="555" y="148">fin.sh*</text>
+        <path class="ar" d="M205 80C190 30 260 30 245 78" marker-end="url(#ah)"/><text class="lb" x="225" y="26" text-anchor="middle">post: red, fix, post again</text>
+        <path class="ar" d="M210 120V178" marker-end="url(#ah)"/><text class="lb" x="104" y="155">3rd red</text>
+        <path class="ar" d="M240 178V122" marker-end="url(#ah)"/><text class="lb" x="248" y="155">reopen</text>
+      </svg>
+      <p style="margin:12px 0 0;color:var(--muted);font-size:13.5px">* An ordinary task can be integrated while waiting for a person; the open items become "review debt". A phase gate must be fully approved first.</p>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2>Check exit codes</h2>
+    <p class="sub">You know at once whose problem it is.</p>
+    <div class="codes">
+      <div class="code c0"><b>0</b><span>Pass</span></div>
+      <div class="code c1"><b>1</b><span>Red: the task's work is wrong</span></div>
+      <div class="code c2"><b>2</b><span>Environment error, not counted as an attempt</span></div>
+      <div class="code c3"><b>3</b><span>Waiting for a person</span></div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2>One task, step by step</h2>
+    <p class="sub"><code>run</code> is short for <code>powershell -File harness/run.ps1</code> on Windows and <code>sh harness/run.sh</code> on macOS or Linux.</p>
+    <ol class="steps">
+      <li><div><b>Pick a task</b><code>run next --phase AUTH</code></div></li>
+      <li><div><b>Open it (records the base commit)</b><code>run start T-AUTH-01</code></div></li>
+      <li><div><b>Get the instructions for you or the agent</b><code>run prompt T-AUTH-01</code></div></li>
+      <li><div><b>Do the work, write <code>harness/results/T-AUTH-01.md</code>, commit</b>Four sections: Đã làm, Kiểm tra, Lệch, Chưa xong (done, checks, deviations, not finished).</div></li>
+      <li><div><b>Self-check, no attempt used</b><code>run post T-AUTH-01 --dry</code></div></li>
+      <li><div><b>Real check</b><code>run post T-AUTH-01</code></div></li>
+      <li><div><b>Commit, integrate, commit the state</b><code>bash harness/tools/fin.sh T-AUTH-01 "user storage"</code></div></li>
+    </ol>
+  </section>
+
+  <section class="blk">
+    <h2>Try it in two minutes</h2>
+    <p class="sub">Needs git, Python 3.9+ and pytest. The script makes a throwaway repo and runs a whole phase, including some red cases on purpose. On Windows, use Git Bash.</p>
+    <pre><code>git clone https://github.com/billtruong003/Bill-Harness.git
+cd Bill-Harness
+bash examples/demo.sh</code></pre>
+  </section>
+
+  <section class="blk">
+    <h2>Documentation</h2>
+    <p class="sub">Read 1 to 4 in order. The rest is for looking things up. Page 10 is only for Unity projects.</p>
+    <div class="grid" id="docGrid"></div>
+  </section>
+  <footer>Bill Harness · <a href="https://github.com/billtruong003/Bill-Harness">source</a> · The harness prints its messages in Vietnamese; the English docs translate them.</footer>
+</template>
+
+<template id="home-vi">
   <div class="hero">
     <span class="eyebrow">Task · Check · Duyệt</span>
-    <h1>Agent nói “xong”.<br>Harness kiểm xem có xong thật không.</h1>
-    <p class="lead">Bộ máy chạy việc theo task cho một repo git. Bạn viết task kèm cách kiểm. Người hay agent AI làm. Harness chấm, giữ phạm vi file, và chờ người duyệt những gì máy không tự kiểm được.</p>
+    <h1>Agent nói "xong".<br>Harness kiểm xem có xong thật không.</h1>
+    <p class="lead">Một thư mục bạn chép vào repo git. Bạn viết task, mỗi task kèm lệnh chứng minh nó đã xong. Bạn hoặc agent AI làm. Harness chạy check, giữ mỗi task trong phạm vi file của nó, và chờ người ở những chỗ máy không tự đánh giá được.</p>
     <div class="cta">
-      <a class="btn pri" href="#02_cai_dat">Cài vào project →</a>
-      <a class="btn" href="#01_khai_niem">Đọc khái niệm</a>
+      <a class="btn pri" href="#vi/03-getting-started">Bắt đầu →</a>
+      <a class="btn" href="#vi/01-what-and-why">Nó là gì?</a>
       <a class="btn" href="https://github.com/billtruong003/Bill-Harness/archive/refs/heads/main.zip">Tải về (.zip)</a>
     </div>
   </div>
 
   <section class="blk">
     <h2>Giải quyết gì</h2>
-    <p class="sub">Mỗi dòng là một lỗi đã gặp thật khi giao việc cho agent.</p>
+    <p class="sub">Mỗi thẻ là một chuyện đã xảy ra thật khi giao việc cho agent.</p>
     <div class="grid">
       <div class="card"><span class="k">post</span><h3>Báo xong mà chưa xong</h3><p>Harness tự chạy check và ghi kết quả. Lời của agent không được tính.</p></div>
       <div class="card"><span class="k">C-SCOPE</span><h3>Sửa lan sang file khác</h3><p>Mọi file đổi từ lúc start phải nằm trong danh sách của task. Lệch một file là đỏ.</p></div>
       <div class="card"><span class="k">approvals/</span><h3>Tự duyệt cho mình</h3><p>File duyệt phải do người commit. Commit có dòng đồng tác giả của AI thì không tính.</p></div>
-      <div class="card"><span class="k">max_attempts</span><h3>Sửa mãi không xong</h3><p>Đỏ 3 lần thì task bị khoá, phải ghi chẩn đoán. Thêm lượt chỉ khi người mở lại.</p></div>
+      <div class="card"><span class="k">max_attempts</span><h3>Sửa mãi không xong</h3><p>Đỏ 3 lần thì task bị khoá tới khi có người ghi chẩn đoán và mở lại.</p></div>
       <div class="card"><span class="k">audit · gate</span><h3>Sửa chỗ này hỏng chỗ kia</h3><p>Audit chạy lại check của mọi task đã xong. Cổng phase chỉ qua khi cả phase còn xanh.</p></div>
       <div class="card"><span class="k">lessons.md</span><h3>Lỗi cũ lặp lại</h3><p>Bài học được đưa vào lời dặn của mọi task sau.</p></div>
     </div>
@@ -170,7 +262,7 @@ footer{color:var(--muted);font-size:13.5px;margin-top:64px;padding-top:20px;bord
 
   <section class="blk">
     <h2>Vòng đời một task</h2>
-    <p class="sub">Mỗi lúc chỉ một task mở. Trạng thái lưu ở <code>harness/state.json</code>, số lượt không bao giờ giảm.</p>
+    <p class="sub">Trạng thái lưu ở <code>harness/state.json</code>, lịch sử nằm trong git. Số lượt không bao giờ giảm.</p>
     <div class="flow">
       <svg viewBox="0 0 760 230" role="img" aria-label="todo, running, green hoặc chờ người, integrated; đỏ quay về running; đỏ 3 lần thành escalated">
         <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
@@ -189,7 +281,7 @@ footer{color:var(--muted);font-size:13.5px;margin-top:64px;padding-top:20px;bord
         <path class="ar" d="M210 120V178" marker-end="url(#ah)"/><text class="lb" x="92" y="155">đỏ lần thứ 3</text>
         <path class="ar" d="M240 178V122" marker-end="url(#ah)"/><text class="lb" x="248" y="155">reopen</text>
       </svg>
-      <p style="margin:12px 0 0;color:var(--muted);font-size:13.5px">* Task thường chờ người vẫn tích hợp được, mục chờ thành “nợ duyệt”. Cổng phase thì phải được duyệt hẳn mới tích hợp.</p>
+      <p style="margin:12px 0 0;color:var(--muted);font-size:13.5px">* Task thường đang chờ người vẫn tích hợp được, mục chờ thành "nợ duyệt". Cổng phase thì phải được duyệt hẳn mới tích hợp.</p>
     </div>
   </section>
 
@@ -205,22 +297,22 @@ footer{color:var(--muted);font-size:13.5px;margin-top:64px;padding-top:20px;bord
   </section>
 
   <section class="blk">
-    <h2>Mỗi ngày làm gì</h2>
-    <p class="sub">Viết tắt <code>run</code> = <code>powershell -File harness/run.ps1</code> trên Windows, <code>sh harness/run.sh</code> trên macOS/Linux.</p>
+    <h2>Một task, từng bước</h2>
+    <p class="sub"><code>run</code> là viết tắt của <code>powershell -File harness/run.ps1</code> trên Windows, <code>sh harness/run.sh</code> trên macOS hoặc Linux.</p>
     <ol class="steps">
       <li><div><b>Chọn task</b><code>run next --phase AUTH</code></div></li>
-      <li><div><b>Mở task, ghi commit gốc</b><code>run start T-AUTH-01</code></div></li>
-      <li><div><b>Lấy lời dặn cho người hoặc agent</b><code>run prompt T-AUTH-01</code></div></li>
+      <li><div><b>Mở task (ghi commit gốc)</b><code>run start T-AUTH-01</code></div></li>
+      <li><div><b>Lấy lời dặn cho bạn hoặc agent</b><code>run prompt T-AUTH-01</code></div></li>
       <li><div><b>Làm việc, viết <code>harness/results/T-AUTH-01.md</code>, commit</b>Bốn mục: Đã làm, Kiểm tra, Lệch, Chưa xong.</div></li>
       <li><div><b>Tự kiểm, không tính lượt</b><code>run post T-AUTH-01 --dry</code></div></li>
       <li><div><b>Chấm thật</b><code>run post T-AUTH-01</code></div></li>
-      <li><div><b>Commit, tích hợp, commit trạng thái</b><code>bash harness/tools/fin.sh T-AUTH-01 "đăng nhập"</code></div></li>
+      <li><div><b>Commit, tích hợp, commit trạng thái</b><code>bash harness/tools/fin.sh T-AUTH-01 "lưu người dùng"</code></div></li>
     </ol>
   </section>
 
   <section class="blk">
-    <h2>Thử trong 5 phút</h2>
-    <p class="sub">Cần git, Python 3.9+ và pytest. Script tạo một repo tạm và chạy trọn một phase, có cả các trường hợp đỏ cố ý.</p>
+    <h2>Thử trong hai phút</h2>
+    <p class="sub">Cần git, Python 3.9+ và pytest. Script tạo một repo tạm và chạy trọn một phase, có cả vài trường hợp đỏ cố ý. Trên Windows, dùng Git Bash.</p>
     <pre><code>git clone https://github.com/billtruong003/Bill-Harness.git
 cd Bill-Harness
 bash examples/demo.sh</code></pre>
@@ -228,62 +320,114 @@ bash examples/demo.sh</code></pre>
 
   <section class="blk">
     <h2>Tài liệu</h2>
-    <p class="sub">Đọc theo số. Trang 10 chỉ cần cho project Unity.</p>
+    <p class="sub">Đọc 1 tới 4 theo thứ tự. Phần còn lại để tra cứu. Trang 10 chỉ cần cho dự án Unity.</p>
     <div class="grid" id="docGrid"></div>
   </section>
-  <footer>Bill Harness ·<a href="https://github.com/billtruong003/Bill-Harness">mã nguồn</a></footer>
+  <footer>Bill Harness · <a href="https://github.com/billtruong003/Bill-Harness">mã nguồn</a></footer>
 </template>
 
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script>
 const REPO = "https://github.com/billtruong003/Bill-Harness";
-const DOCS = [
-  ["01_khai_niem", "Khái niệm", "Phase, task, check, trạng thái, cổng"],
-  ["02_cai_dat", "Cài vào project", "10 bước, khoảng 15 phút"],
-  ["03_vong_doi_task", "Vòng đời một task", "Start, post, fin, khi đỏ, khi kẹt"],
-  ["04_viet_task", "Viết task", "T(), C(), nhóm, phụ thuộc, cổng"],
-  ["05_cau_hinh", "Cấu hình", "Từng khoá, chạy nhanh khi nhiều test"],
-  ["06_loai_check", "Các loại check", "cmd, doc, manual, clip, C-SCOPE"],
-  ["07_duyet_va_cong", "Duyệt và cổng phase", "Dành cho người duyệt"],
-  ["08_bang_lenh", "Bảng lệnh", "Tra nhanh mọi lệnh"],
-  ["09_dung_voi_claude", "Dùng với Claude Code", "CLAUDE.md, auto.ps1, bài học"],
-  ["10_unity", "Project Unity", "Test Unity, nhiều test, RAM, SpacetimeDB"],
-  ["11_su_co", "Sự cố thường gặp", "Gặp gì, vì sao, làm gì"],
-];
-const ids = DOCS.map(d => d[0]);
+
+// [file id, part, title, blurb] per language. File ids are the same in docs/en and docs/vi.
+const DOCS = {
+  en: [
+    ["01-what-and-why", "Start here", "What it is and why", "The problems it solves, and when not to use it"],
+    ["02-how-it-works", "Start here", "How it works", "Roles, parts, a task's path, what post does"],
+    ["03-getting-started", "Start here", "Getting started", "Demo, then add it to a project in about 15 minutes"],
+    ["04-user-guide", "User guide", "User guide", "Plan, write tasks, hand out work, check, approve"],
+    ["05-core-concepts", "Concepts", "Core concepts", "Statuses, scope, attempts, debt, what is enforced"],
+    ["06-reference-config", "Reference", "Config", "Every key of config.json"],
+    ["07-reference-commands", "Reference", "Commands", "Every command, auto.ps1, generated files"],
+    ["08-reference-checks", "Reference", "Checks", "Task file format and every check kind"],
+    ["09-extending", "Reference", "Extending", "Inside harness/, adding a check kind"],
+    ["10-unity", "Reference", "Unity and SpacetimeDB", "Only for Unity or SpacetimeDB projects"],
+    ["11-troubleshooting", "Reference", "Troubleshooting", "Message, cause, what to do"],
+  ],
+  vi: [
+    ["01-what-and-why", "Bắt đầu", "Bill Harness là gì", "Giải quyết chuyện gì, khi nào không nên dùng"],
+    ["02-how-it-works", "Bắt đầu", "Cách hoạt động", "Vai trò, thành phần, đường đi của task, post làm gì"],
+    ["03-getting-started", "Bắt đầu", "Bắt đầu nhanh", "Chạy demo, rồi gắn vào dự án trong khoảng 15 phút"],
+    ["04-user-guide", "Hướng dẫn", "Hướng dẫn sử dụng", "Lên kế hoạch, viết task, giao việc, chấm, duyệt"],
+    ["05-core-concepts", "Khái niệm", "Khái niệm cốt lõi", "Trạng thái, phạm vi, lượt, nợ duyệt, cái gì bị chặn"],
+    ["06-reference-config", "Tra cứu", "Cấu hình", "Từng khoá của config.json"],
+    ["07-reference-commands", "Tra cứu", "Bảng lệnh", "Mọi lệnh, auto.ps1, file harness tạo ra"],
+    ["08-reference-checks", "Tra cứu", "Check", "Định dạng file task và từng loại check"],
+    ["09-extending", "Tra cứu", "Mở rộng", "Bên trong harness/, thêm loại check mới"],
+    ["10-unity", "Tra cứu", "Unity và SpacetimeDB", "Chỉ cho dự án Unity hoặc SpacetimeDB"],
+    ["11-troubleshooting", "Tra cứu", "Sự cố thường gặp", "Gặp gì, vì sao, làm gì"],
+  ],
+};
+const UI = {
+  en: { menu: "Contents", home: "Home", docs: "Docs", other: "More", loading: "Loading…", copy: "Copy", copied: "Copied",
+        prev: "← Previous", next: "Next →", edit: "Edit this page on GitHub", fail: "Could not load", open: "Open it on", other_lang: "Tiếng Việt" },
+  vi: { menu: "Mục lục", home: "Trang chủ", docs: "Tài liệu", other: "Khác", loading: "Đang tải…", copy: "Chép", copied: "Đã chép",
+        prev: "← Trước", next: "Tiếp →", edit: "Sửa trang này trên GitHub", fail: "Không tải được", open: "Mở trực tiếp trên", other_lang: "English" },
+};
+const LANGS = Object.keys(DOCS);
+const ids = DOCS.en.map(d => d[0]);
 const view = document.getElementById("view"), side = document.getElementById("side");
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} };
+
+// Language: from the URL, else the saved choice, else the browser.
+let lang = store("lang");
+if (!LANGS.includes(lang)) lang = (navigator.language || "").toLowerCase().startsWith("vi") ? "vi" : "en";
 
 // Theme
 const root = document.documentElement;
-try { const t = localStorage.getItem("theme"); if (t) root.dataset.theme = t; } catch (e) {}
+const t0 = store("theme"); if (t0) root.dataset.theme = t0;
 document.getElementById("themeBtn").onclick = () => {
   const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   root.dataset.theme = dark ? "light" : "dark";
-  try { localStorage.setItem("theme", root.dataset.theme); } catch (e) {}
+  store("theme", root.dataset.theme);
 };
 document.getElementById("menuBtn").onclick = () => document.body.classList.toggle("menu");
 
-// Sidebar
-side.innerHTML = '<h4>Bắt đầu</h4><a href="#" data-id="">Trang chủ</a><h4>Tài liệu</h4>' +
-  DOCS.map((d, i) => `<a href="#${d[0]}" data-id="${d[0]}"><span class="n">${i + 1}</span>${esc(d[1])}</a>`).join("") +
-  `<h4>Khác</h4><a href="${REPO}/blob/main/examples/demo.sh">examples/demo.sh</a><a href="${REPO}/tree/main/harness">thư mục harness/</a>`;
+// Hash format: #<lang>/<id>:<anchor>, #<lang> for the home page.
+function parseHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const m = h.match(/^(en|vi)(?:\/([\w-]+))?(?::(.*))?$/);
+  if (m) return { lang: m[1], id: m[2] || "", anchor: m[3] || "" };
+  return { lang, id: "", anchor: h };
+}
+document.getElementById("langBtn").onclick = () => {
+  const p = parseHash(), to = lang === "en" ? "vi" : "en";
+  store("lang", to);
+  location.hash = to + (p.id ? "/" + p.id : "");
+};
 
-// Markdown rendering: GitHub-style heading ids, md links become page routes, other relative links go to GitHub.
-const slug = t => t.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s/g, "-");
+function buildSide() {
+  const u = UI[lang];
+  let html = `<h4>Bill Harness</h4><a href="#${lang}" data-id="">${u.home}</a>`, part = "";
+  DOCS[lang].forEach((d, i) => {
+    if (d[1] !== part) { part = d[1]; html += `<h4>${esc(part)}</h4>`; }
+    html += `<a href="#${lang}/${d[0]}" data-id="${d[0]}"><span class="n">${i + 1}</span>${esc(d[2])}</a>`;
+  });
+  html += `<h4>${u.other}</h4><a href="${REPO}/blob/main/examples/demo.sh">examples/demo.sh</a><a href="${REPO}/tree/main/harness">harness/</a>`;
+  side.innerHTML = html;
+  document.getElementById("menuBtn").setAttribute("aria-label", u.menu);
+  document.getElementById("brand").href = "#" + lang;
+  document.getElementById("langBtn").textContent = u.other_lang;
+  root.lang = lang;
+}
+
+// Markdown: GitHub-style heading ids; links to other pages become routes; other relative links go to GitHub.
+const slug = t => t.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{M}\p{N}\s-]/gu, "").trim().replace(/\s/g, "-");
 let current = "";
 const renderer = new marked.Renderer();
 renderer.heading = (text, level, raw) => {
   const id = slug(raw);
-  const link = level > 1 ? `<a class="hl" href="#${current}:${id}" aria-label="Liên kết">#</a>` : "";
+  const link = level > 1 ? `<a class="hl" href="#${lang}/${current}:${id}" aria-label="#">#</a>` : "";
   return `<h${level} id="${id}">${text}${link}</h${level}>`;
 };
 renderer.link = (href, title, text) => {
   let h = href || "";
   const m = h.match(/^(?:\.\/)?([\w-]+)\.md(?:#(.*))?$/);
-  if (m && ids.includes(m[1])) h = "#" + m[1] + (m[2] ? ":" + m[2] : "");
-  else if (h.startsWith("#")) h = "#" + current + ":" + h.slice(1);
-  else if (!/^[a-z]+:/i.test(h)) h = REPO + "/blob/main/" + new URL(h, "https://x/docs/").pathname.slice(1);
+  if (m && ids.includes(m[1])) h = "#" + lang + "/" + m[1] + (m[2] ? ":" + m[2] : "");
+  else if (h.startsWith("#")) h = "#" + lang + "/" + current + ":" + h.slice(1);
+  else if (!/^[a-z]+:/i.test(h)) h = REPO + "/blob/main/" + new URL(h, "https://x/docs/" + lang + "/").pathname.slice(1);
   const ext = /^https?:/.test(h) ? ' target="_blank" rel="noopener"' : "";
   return `<a href="${esc(h)}"${title ? ` title="${esc(title)}"` : ""}${ext}>${text}</a>`;
 };
@@ -291,62 +435,76 @@ renderer.table = (header, body) => `<div class="tbl"><table><thead>${header}</th
 marked.setOptions({ renderer, gfm: true });
 
 const cache = {};
-async function load(id) {
-  if (!cache[id]) {
-    const r = await fetch(id + ".md", { cache: "no-cache" });
+async function load(path) {
+  if (!cache[path]) {
+    const r = await fetch(path, { cache: "no-cache" });
     if (!r.ok) throw new Error(r.status);
-    cache[id] = await r.text();
+    cache[path] = await r.text();
   }
-  return cache[id];
+  return cache[path];
 }
 
 function addCopy() {
+  const u = UI[lang];
   view.querySelectorAll("pre").forEach(pre => {
     const b = document.createElement("button");
-    b.className = "copy"; b.textContent = "Chép";
-    b.onclick = () => navigator.clipboard.writeText(pre.innerText.replace(/Chép$/, "").trim())
-      .then(() => { b.textContent = "Đã chép"; setTimeout(() => b.textContent = "Chép", 1200); }).catch(() => {});
+    b.className = "copy"; b.textContent = u.copy;
+    b.onclick = () => navigator.clipboard.writeText(pre.querySelector("code") ? pre.querySelector("code").innerText : pre.innerText)
+      .then(() => { b.textContent = u.copied; setTimeout(() => b.textContent = u.copy, 1200); }).catch(() => {});
     pre.appendChild(b);
   });
 }
 
+let shown = "";
 async function route() {
   document.body.classList.remove("menu");
-  const [id, anchor] = decodeURIComponent(location.hash.slice(1)).split(":");
-  side.querySelectorAll("a[data-id]").forEach(a => a.classList.toggle("on", a.dataset.id === (ids.includes(id) ? id : "")));
-  if (!ids.includes(id)) {
-    if (current === "home" && id) { const el = document.getElementById(id); if (el) el.scrollIntoView(); return; }
-    current = "home";
-    view.innerHTML = document.getElementById("home").innerHTML;
-    document.getElementById("docGrid").innerHTML = DOCS.map((d, i) =>
-      `<a class="card" href="#${d[0]}"><span class="k">${String(i + 1).padStart(2, "0")}</span><h3>${esc(d[1])}</h3><p>${esc(d[2])}</p></a>`).join("");
-    addCopy();
-    document.title = "Bill Harness";
-    window.scrollTo(0, 0);
+  const p = parseHash();
+  if (p.lang !== lang || !side.innerHTML) { lang = p.lang; store("lang", lang); buildSide(); }
+  const id = ids.includes(p.id) ? p.id : "";
+  side.querySelectorAll("a[data-id]").forEach(a => a.classList.toggle("on", a.dataset.id === id));
+  const key = lang + "/" + (id || "home");
+  const u = UI[lang], docs = DOCS[lang];
+  if (!id) {
+    if (shown !== key) {
+      current = "home"; shown = key;
+      view.innerHTML = document.getElementById("home-" + lang).innerHTML;
+      document.getElementById("docGrid").innerHTML = docs.map((d, i) =>
+        `<a class="card" href="#${lang}/${d[0]}"><span class="k">${String(i + 1).padStart(2, "0")}</span><h3>${esc(d[2])}</h3><p>${esc(d[3])}</p></a>`).join("");
+      addCopy();
+      document.title = "Bill Harness";
+    }
+    const el = p.anchor && document.getElementById(p.anchor);
+    if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
     return;
   }
-  const changed = current !== id;
+  const changed = shown !== key;
   current = id;
   if (changed) {
-    view.innerHTML = '<div class="loading">Đang tải…</div>';
+    shown = key;
+    view.innerHTML = `<div class="loading">${u.loading}</div>`;
+    const path = lang + "/" + id + ".md";
     try {
-      const md = await load(id);
-      const i = ids.indexOf(id), prev = DOCS[i - 1], next = DOCS[i + 1];
+      const md = await load(path);
+      const i = ids.indexOf(id), prev = docs[i - 1], next = docs[i + 1];
       view.innerHTML = marked.parse(md) +
-        `<div class="pager">${prev ? `<a href="#${prev[0]}"><small>← Trước</small>${esc(prev[1])}</a>` : ""}` +
-        `${next ? `<a class="nx" href="#${next[0]}"><small>Tiếp →</small>${esc(next[1])}</a>` : ""}</div>` +
-        `<div class="edit"><a href="${REPO}/blob/main/docs/${id}.md" target="_blank" rel="noopener">Sửa trang này trên GitHub</a></div>`;
+        `<div class="pager">${prev ? `<a href="#${lang}/${prev[0]}"><small>${u.prev}</small>${esc(prev[2])}</a>` : ""}` +
+        `${next ? `<a class="nx" href="#${lang}/${next[0]}"><small>${u.next}</small>${esc(next[2])}</a>` : ""}</div>` +
+        `<div class="edit"><a href="${REPO}/blob/main/docs/${path}" target="_blank" rel="noopener">${u.edit}</a></div>`;
       addCopy();
-      document.title = DOCS[i][1] + " · Bill Harness";
+      document.title = docs[i][2] + " · Bill Harness";
     } catch (e) {
-      view.innerHTML = `<p>Không tải được <code>${esc(id)}.md</code>. Mở trực tiếp trên <a href="${REPO}/blob/main/docs/${esc(id)}.md">GitHub</a>.</p>`;
+      shown = "";
+      view.innerHTML = `<p>${u.fail} <code>${esc(path)}</code>. ${u.open} <a href="${REPO}/blob/main/docs/${esc(path)}">GitHub</a>.</p>`;
       return;
     }
   }
-  const el = anchor && document.getElementById(anchor);
+  const el = p.anchor && document.getElementById(p.anchor);
   if (el) el.scrollIntoView(); else if (changed) window.scrollTo(0, 0);
 }
 addEventListener("hashchange", route);
+
+// Old links (#03_vong_doi_task and similar) land on the home page of the chosen language.
+if (!/^#(en|vi)\b/.test(location.hash)) history.replaceState(null, "", "#" + lang);
 route();
 </script>
 </body>
