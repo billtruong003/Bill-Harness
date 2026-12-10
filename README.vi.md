@@ -2,43 +2,44 @@
 
 [English](README.md) · Tài liệu: https://billtruong003.github.io/Bill-Harness/
 
-Bill Harness là một thư mục `harness/` bạn chép vào repo git. Nó giữ việc của dự án thành danh sách task, và mỗi task có sẵn lệnh kiểm tra xem việc đã xong chưa. Người làm có thể là bạn, đồng nghiệp hay một agent AI như Claude Code. Harness mới là bên quyết định: nó tự chạy check, ghi kết quả, rồi mới cho task vào trạng thái xong.
+Bill Harness là thư mục `harness/` bạn chép vào repo git để cho AI agent (Claude Code, Codex, Gemini CLI, hoặc CLI tự cấu hình) **chạy dự án xuyên đêm nhiều giờ không cần người canh** mà vẫn giữ chất lượng đầu ra ngang hoặc hơn có người kèm.
 
-## Vì sao cần
+## Bill Harness v2 giải quyết những gì
 
-Giao việc cho agent AI thì nhanh. Cái khó là biết việc đã xong thật chưa. Harness tách ra từ một dự án game Unity, nơi những chuyện dưới đây xảy ra nhiều lần:
-
-| Chuyện hay gặp | Harness xử lý thế nào |
+| Vấn đề khi thả AI chạy dài | Cách Bill Harness v2 chặn |
 |---|---|
-| Agent báo "xong rồi, test qua hết" trong khi chưa chạy test, hoặc test đó không tồn tại | Harness tự chạy lệnh kiểm tra và đọc kết quả. Lời báo của agent không được tính. Check có thể đòi output phải có đúng tên test. |
-| Agent tiện tay sửa thêm vài file không liên quan | Mỗi task khai trước những file nó được đụng. Đổi file ngoài danh sách thì task đỏ. |
-| Agent tự sửa tiêu chí, hoặc tự ghi là "đã duyệt" | Dữ liệu task và file duyệt nằm ngoài phạm vi của mọi task. File duyệt chỉ được tính khi commit không mang dòng đồng tác giả của AI. |
-| Sửa đi sửa lại mãi một chỗ | Đỏ 3 lần thì task bị khoá và phải ghi chẩn đoán. Chỉ người mới mở thêm lượt. |
-| Làm xong task sau thì task trước hỏng | `audit` chạy lại check của mọi task đã xong. Task cuối mỗi phase (cổng) chỉ qua khi cả phase vẫn xanh. |
-| Có thứ chỉ người mới đánh giá được (câu chữ có dễ hiểu không, game chơi có đã tay không) | Check kiểu "chờ người": task dừng lại tới khi người duyệt ghi nhận xét vào một file và tự commit. |
+| Agent báo "xong" dù chưa chạy test, hoặc sửa thêm code sau khi xanh | Harness tự chạy check và **khoá `tree_sha`** lúc `post`. `integrate`/`finish` từ chối nếu cây file thay đổi sau khi xanh. |
+| Agent lách test (hardcode giá trị trả về, mock giả, viết hàng trăm dòng test rác) | **Adversarial Reviewer Agent** đọc `git diff base..HEAD` trên phiên độc lập và reject ngay nếu phát hiện xanh giả hoặc vượt Test Budget. |
+| Agent quên kiến trúc, tự bịa tên file/hàm sau khi compact | **Hybrid Memory (`harness/memory/index.db`)**: Pin Memory gọn (`core.md`) + SQLite FTS5 + Vector Embedding tùy chọn + tự động `superseded` thông tin cũ, khóa trần ~900 token/task. |
+| Chạy lại vài nghìn test chậm và đốt token | **Fail-fast + Ratchet 3 tầng + cache `tree_sha`**: chạy `C-SCOPE`/`C-RESULT` trước (0.2s), tái sử dụng kết quả `post --dry` cho `post`, task thường chỉ chạy test nhanh, `audit` chạy theo group, `GATE` mới chạy full suite. |
+| Chạy đêm bị chết ngay ở task đỏ đầu tiên hoặc test chập chờn | **Autopilot tự phục hồi**: tự retry kèm tóm tắt lỗi nén ≤ 30 dòng, tự backoff khi gặp 429, cách ly flaky test vào `quarantine.json`, rollback sạch task kẹt (lưu `failed.patch`) rồi **nhảy sang nhánh độc lập chạy tiếp**, xuất `MORNING_BRIEF.md`. |
+| Agent đụng file cấm hoặc tự duyệt bài | `C-SCOPE` chặn cứng phạm vi (commit `harness:` chỉ miễn file trong `harness/`). Provenance đa-AI chặn file duyệt có trailer của bất kỳ AI nào. |
 
-Không server, không tài khoản, không dịch vụ ngoài. Chỉ vài script Python (thư viện chuẩn) và file dữ liệu nằm ngay trong repo, lịch sử nằm trong git.
+Không server ngoài, không tài khoản, không database nặng. Chỉ Python stdlib + Git + 1 file SQLite cục bộ (`harness/memory/index.db`), mở rộng dễ dàng qua hệ thống **Adapter** (`unity`, `spacetimedb`, `playwright`…).
 
-## Thử trong hai phút
+## Thử trong 10 giây
 
-Cần git, Python 3.9+ và pytest (`pip install pytest`). Trên Windows, chạy trong Git Bash.
+Cần git và Python 3.9+.
 
 ```bash
 git clone https://github.com/billtruong003/Bill-Harness.git
 cd Bill-Harness
+python examples/demo_autopilot.py
+```
+
+Script chạy mô phỏng trọn vòng Autopilot v2 trên repo tạm: `preflight` → Worker viết code hardcode lách test → Adversarial Reviewer bắt và reject → Worker sửa đúng → `finish` tích hợp → Hybrid Memory tự lưu tóm tắt & bài học → sinh `MORNING_BRIEF.md`.
+
+Để thử quy trình chạy tay + duyệt cổng cổ điển (cần `pytest` và Git Bash trên Windows):
+
+```bash
 bash examples/demo.sh
 ```
 
-Script tạo một repo tạm, chép harness vào và chạy trọn một phase nhỏ: một hàm có test, một tài liệu cần người duyệt, rồi cổng phase. Dọc đường nó cố tình phạm vài luật (thiếu file kết quả, sửa file ngoài phạm vi, file duyệt do AI commit, tích hợp cổng khi chưa duyệt) để bạn thấy harness bắt chúng.
+## Quy trình chạy xuyên đêm
 
-## Gắn vào dự án của bạn
-
-1. Chép `harness/` vào gốc repo.
-2. Sửa `harness/config.json` (tên dự án, người duyệt, lệnh test).
-3. Đổi tên `harness/tasks/10_example.py` và viết phase đầu tiên vào đó.
-4. `run validate`, `run init`, commit, rồi `run start <ID>`.
-
-Hướng dẫn đầy đủ với một dự án ví dụ nằm ở [Bắt đầu nhanh](docs/vi/03-getting-started.md).
+1. **Tối (Lên kế hoạch & soi plan):** Viết task ở `harness/tasks/*.py`, chạy `run preflight --phase P1` và `run init`.
+2. **Đêm (Chạy tự động):** `run autopilot --phase P1 --budget 50 --runner claude` (hỗ trợ `claude`, `codex`, `gemini`, `custom`).
+3. **Sáng (Duyệt 15 phút):** Mở `harness/MORNING_BRIEF.md`, duyệt nhanh bằng `run approve <ID>`, xem `DIAGNOSIS.md` + `failed.patch` nếu có task kẹt.
 
 ## Tài liệu
 
@@ -51,26 +52,24 @@ Hướng dẫn đầy đủ với một dự án ví dụ nằm ở [Bắt đầ
 | Khái niệm | [Khái niệm cốt lõi](docs/vi/05-core-concepts.md) |
 | Tra cứu | [Cấu hình](docs/vi/06-reference-config.md), [Bảng lệnh](docs/vi/07-reference-commands.md), [Check](docs/vi/08-reference-checks.md), [Mở rộng](docs/vi/09-extending.md), [Unity và SpacetimeDB](docs/vi/10-unity.md), [Sự cố](docs/vi/11-troubleshooting.md) |
 
-## Cần gì
-
-- Git và Python 3.9+.
-- Windows: PowerShell 5.1 và Git Bash (có sẵn trong Git for Windows). macOS hoặc Linux: `sh` và `bash`.
-- Một branch, các task tích hợp lần lượt. Harness không dành cho kiểu làm song song nhiều branch rồi gộp bằng pull request.
-
 ## Kiểm chính harness
 
-```powershell
-powershell -File harness/test.ps1
+```bash
+python -m unittest discover -s harness/tests -t harness -v
 ```
 
-Chạy 105 test của harness trên các repo git tạm. Không cần Unity hay server.
+Chạy trọn bộ **144 test tự động** (unit, bảo mật, fail-fast/cache/quarantine, Hybrid Vector Memory, Adversarial Reviewer, Chaos Autopilot và các adapter Unity/SpacetimeDB/Playwright) trên repo git tạm.
 
 ## Thư mục
 
-```
-README.md, README.vi.md   file này, bản tiếng Anh và tiếng Việt
-docs/                     trang tài liệu (docs/en, docs/vi, index.html)
-examples/demo.sh          chạy thử trọn vòng trên repo tạm
-extras/unity/             phần thêm cho Unity (chạy test batch, chạy trong Editor đang mở)
-harness/                  thư mục chép vào repo của bạn (tên phải đúng là "harness")
+```text
+README.md, README.vi.md       file này (EN / VI)
+docs/                         trang tài liệu song ngữ (docs/en, docs/vi, index.html)
+examples/demo_autopilot.py    demo 10 giây cho Autopilot v2 (mọi hệ điều hành)
+examples/demo.sh              demo quy trình tay + cổng phase
+extras/unity/                 script phụ trợ cho Unity
+harness/                      thư mục chép vào repo dự án của bạn
+  lib/                        lõi gọn + adapters/ (unity, spacetimedb, playwright)
+  memory/core.md              Pin memory gọn (index.db tự tạo khi chạy)
+  tests/                      144 test tự động
 ```

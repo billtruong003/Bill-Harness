@@ -118,7 +118,7 @@ Add the following to the `CLAUDE.md` at the repo root (or the equivalent instruc
 
 Work goes through `harness/`. Read `harness/PLAN.md` and run `powershell -File harness/run.ps1 status` before starting.
 
-- One task at a time: `run.ps1 next` → `start <ID>` → do the work → `post <ID> --dry` → `post <ID>` → `bash harness/tools/fin.sh <ID> "description"`.
+- One task at a time: `run next` → `start <ID>` → do the work → `post <ID> --dry` → `post <ID>` → `run finish <ID> "description"`.
 - Only edit files inside the task's scope (`run.ps1 prompt <ID>` prints the scope). If you need another file, stop and ask.
 - Never create, edit or commit `harness/approvals/`. Don't edit `harness/thresholds.json`.
 - Never loosen a criterion to get green. If a check looks wrong, stop and report.
@@ -250,20 +250,18 @@ If a task stayed escalated for a long time before being reopened, add `--base HE
 ## 5. Integrating
 
 ```
-> bash harness/tools/fin.sh T-AUTH-01 "store users"
+> run finish T-AUTH-01 "store users"
 T-AUTH-01 đã tích hợp ở ca15b31b
-caf991b harness: state after T-AUTH-01
-ca15b31 T-AUTH-01: store users
 ```
 
 (T-AUTH-01 integrated at ca15b31b.)
 
-`fin.sh` does three things: it commits whatever the task left uncommitted, calls `run integrate`, then commits `state.json` with the subject `harness: state after ...`. Commits made by `fin.sh` carry Claude's `Co-Authored-By` line. Set the `HARNESS_COAUTHOR` variable to change that line, or set it empty to drop it.
+`run finish` runs in pure Python on any OS: verifies `tree_sha` still matches the green `post`, commits whatever the task left uncommitted, calls `integrate`, records a compact task summary into Hybrid Memory (`harness/memory/index.db`), then commits `state.json` with subject `harness: state after ...`. Set `HARNESS_COAUTHOR` (or `--coauthor`) if you want a co-author trailer.
 
-`integrate` only accepts green or pending-human tasks, and the git working tree must be clean. A regular task that is still pending-human can be integrated: the unapproved items become **review debt**, and the work after it isn't blocked.
+`integrate` only accepts green or pending-human tasks, with a clean git tree and matching `tree_sha`. A regular task that is still pending-human can be integrated: the unapproved items become **review debt**, and the work after it isn't blocked.
 
 ```
-> bash harness/tools/fin.sh T-AUTH-02 "login API"
+> run finish T-AUTH-02 "login API"
 T-AUTH-02 đã tích hợp ở 874522b4, còn nợ duyệt: login-msg
 > run status
 AUTH Login                                2/4   chưa 2  nợ duyệt 1
@@ -315,7 +313,7 @@ An approval file only counts when all of these conditions hold. If any is missin
 - `date` has the form `YYYY-MM-DD`.
 - Every approved item has a non-empty `note`. If an item isn't right yet, remove it from `items` and tell whoever did the work.
 - The file is committed and hasn't been changed after the commit.
-- The last commit that touched the file has no AI co-author line (by default, the text `noreply@anthropic.com`, configurable in `ai_trailer`). So don't ask an agent to commit it for you.
+- The last commit that touched the file has no AI co-author trailer (checks all trailers in `ai_trailers`: Claude, OpenAI, Google, GitHub). You can run `run approve T-AUTH-02` interactively to write and commit a clean approval file.
 
 Once approved, have the harness reread it. If the task is still open (not integrated yet, or it's a gate), run `run post <ID>`. If the task was integrated with review debt, run an audit:
 
@@ -371,7 +369,7 @@ Lan reads the report, tries sign-up and login, then approves the `gate` item in 
 T-AUTH-GATE: GREEN
   ĐẠT  #1     C-AUDIT[AUTH]         audit AUTH: 3 task xanh
   ĐẠT  #2     C-MANUAL[gate]        Lan đã duyệt: Tried sign-up, and login with right and wrong passwords
-> bash harness/tools/fin.sh T-AUTH-GATE "AUTH gate"
+> run finish T-AUTH-GATE "AUTH gate"
 T-AUTH-GATE đã tích hợp ở 256bdff0
 ```
 
@@ -383,36 +381,32 @@ Phase AUTH is done.
 
 There are three levels of automation.
 
-**You coordinate, the agent does one task at a time.** You run `start`, give the prompt to Claude, review the diff, then run `post` and `fin.sh`. Slow, but you see everything.
+**You coordinate, the agent does one task at a time.** You run `start`, give the prompt to the agent, review the diff, then run `post` and `run finish`. Slow, but you see everything.
 
-**One Claude session coordinates the whole phase.** Tell it: "Run phase AUTH through the harness up to the gate. For each task: start, do the work (or hand it to a subagent with the prompt from `run prompt`), post, fin.sh. Stop at the gate so I can approve." The coordinating session keeps the order, fixes wrong checks with `harness:` commits and records lessons. You only come back for items waiting for approval and for the gate.
+**One agent session coordinates the whole phase.** Tell it: "Run phase AUTH through the harness up to the gate. For each task: start, do the work (or hand it to a subagent with the prompt from `run prompt`), post, run finish. Stop at the gate so I can approve." The coordinating session keeps the order, fixes wrong checks with `harness:` commits and records lessons. You only come back for items waiting for approval and for the gate.
 
-**Running unattended** with `auto.ps1` (Windows PowerShell only, needs the Claude Code CLI and an API key):
+**Running unattended overnight** with `run autopilot` (pure Python, cross-platform, supports `claude`, `codex`, `gemini`, `custom`):
 
-```powershell
-$env:ANTHROPIC_API_KEY = "<your key>"
-powershell -File harness/auto.ps1 -Phase AUTH -TaskBudget 10 -TotalBudget 40
+```bash
+run preflight --phase AUTH
+run autopilot --phase AUTH --budget 50 --task-budget 15 --runner claude
 ```
 
-The script does one task: it checks the spending cap against the spend ledger `harness/logs/auto/spend.json`, picks the first task that can be opened (or the task given with `-Id`), runs `start`, then calls `claude -p` with the harness prompt and the spending cap for that task. The agent may not run `git push` or `ssh` and may not edit `approvals/` or `thresholds.json`. When the agent's run ends, the script checks those two locations again, then runs `post`. If the result is green or pending-human it calls `fin.sh`; if it's red, it stops.
+Autopilot opens a fresh session with bounded Hybrid Memory for each task → runs the Worker → runs fail-fast mechanical checks → runs an independent **Adversarial Reviewer Agent** on the diff to catch reward hacking or test bloat → retries automatically with compressed errors → rolls back escalated tasks (saving `failed.patch`) and **skips to independent branches** → runs group auto-audits → updates `harness/MORNING_BRIEF.md`. Full options are in [Commands](07-reference-commands.md#unattended-overnight-execution-autopilot).
 
-`autoloop.ps1` calls `auto.ps1` repeatedly until no task can be opened, only the gate is left, a task goes red, or the remaining money drops below the minimum:
+## 9. Recording lessons & project memory
 
-```powershell
-powershell -File harness/autoloop.ps1 -Phase AUTH -StartBalance 50 -MinLeft 4 -TaskCap 15
-```
+When a mistake costs time or repeats, record it in `lessons.md` or directly in Hybrid Memory (`index.db`):
 
-The report is written to `harness/logs/auto/REPORT.md`. The gate never passes by itself, because it always waits for the reviewer. The money figures are what `claude` reports after each run, not the real balance on your account. The full parameter list is in [Commands](07-reference-commands.md#autops1-and-autoloopps1).
-
-## 9. Recording lessons
-
-When a mistake costs more than 20 minutes or happens a second time, write it down:
-
-```powershell
-python harness/lib/rules.py add --task T-AUTH-02 --check C-SCOPE --kind scope `
-  --symptom "A commit picked up the .env.local file" `
-  --cause "A dev script creates .env.local and .gitignore doesn't list it yet" `
+```bash
+run lesson add --task T-AUTH-02 --check C-SCOPE --kind scope \
+  --symptom "A commit picked up the .env.local file" \
+  --cause "A dev script creates .env.local and .gitignore doesn't list it yet" \
   --fix "Add .env.local to .gitignore; a task never commits .env files"
+
+# Or store directly in Hybrid Memory (retrieved semantically on future tasks):
+run mem add --kind pitfall --topic env:gitignore \
+  --title "Never commit .env.local" --body "Add .env.local to .gitignore"
 ```
 
 The command appends a line to `harness/lessons.md` and regenerates `harness/rules.gen.md`. Every prompt from `run prompt` after that includes the rules in `rules.gen.md`, so later agents don't repeat old mistakes. For a lesson that's only a reminder and doesn't need to become a rule, use `--check -`. `lessons.md` is append-only: lines are added, old lines are never edited.

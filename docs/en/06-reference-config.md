@@ -16,7 +16,7 @@ Any key you leave out uses its default value. Keys that start with `_` are not r
 | `generic_checks` | `[]` | checks added automatically to tasks that touch certain kinds of files (see below) |
 | `bootstrap` | `{}` | environment checks, grouped by stage (see below) |
 | `test_sources` | `{"roots": [], "ext": [".cs"], ...}` | where to look for existing test names, to warn about checks without teeth. Only used for `ut`, `et`, `dt` checks |
-| `scope_ignore` | `[]` | globs for files that tools rewrite on every run (pack materials, editor settings). C-SCOPE skips them and reports how many files it skipped. The old name `scope_unity_rewrites` is still read |
+| `scope_ignore` | `[]` | globs for files that tools rewrite on every run (pack materials, editor settings). C-SCOPE skips them and reports how many files it skipped |
 
 ## `generic_checks`
 
@@ -90,14 +90,23 @@ Only needed when the project uses Unity or a SpacetimeDB server. What they mean 
 | `bots_dll` | load-testing tool for the `bots` check |
 | `seed_config`, `seed_sql`, `server_probe_sql` | seed data after `run server publish` |
 
-## Environment variables
+## Environment variables & v2 keys (Adapters, Hybrid Memory, Autopilot, Test Budget)
 
-| Variable | Meaning |
+| Config key | Default | Meaning |
+|---|---|---|
+| `adapters` | `[]` | enabled adapters (`"unity"`, `"spacetimedb"`, `"playwright"`). `unity`/`spacetimedb` auto-enable when their legacy keys are present |
+| `ai_trailers` | 4 common trailers | list of AI trailers (Claude, OpenAI, Google, GitHub) rejected in human approval commits |
+| `reviewer_email` | `""` | optional strict check requiring approval commit author email to match |
+| `test_budget` | `{"S":150,"M":300,"L":500}` | recommended cap on newly added test lines per task size; set `test_budget_mode: "fail"` to enforce as hard fail |
+| `flaky_threshold` | `2` | flake count before a test is auto-quarantined in `harness/quarantine.json` |
+| `memory` | `{"embedder":"auto","max_prompt_tokens":850}` | Hybrid Memory settings (`embedder`: `auto`/`fastembed`/`ollama`/`http`/`none`) |
+| `autopilot` | `{}` | runner settings (`models`: routing by `S`/`M`/`L`/`retry`/`reviewer`, `allow_login`, `custom_cmd`) |
+| `playwright` | `{}` | Playwright adapter settings (`cmd`, `cwd`, `base_url`, `smoke_when`, `smoke_spec`) |
+
+| Environment variable | Meaning |
 |---|---|
-| `HARNESS_STATE` (old name `GR_STATE`) | use a different state file, to try commands without touching the real state |
-| `HARNESS_COAUTHOR` | co-author line in the commits `fin.sh` makes. If unset, Claude's line is used. If set to empty, no line is written |
-| `PYTHON` | the python that `run.sh` and `fin.sh` use, for example `python3` |
-
-Variables specific to the Unity scripts are in [Unity projects](10-unity.md#running-the-tools-by-hand).
+| `HARNESS_STATE` | alternate state file for dry experiments |
+| `HARNESS_COAUTHOR` | co-author line for `run finish` (empty writes none) |
+| `PYTHON` | python interpreter used by `run.sh`, e.g. `python3` |
 
 Next: [Commands](07-reference-commands.md).

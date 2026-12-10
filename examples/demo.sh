@@ -7,7 +7,7 @@ KIT="$(cd "$(dirname "$0")/.." && pwd)"
 D="${1:-$(mktemp -d)/demo}"
 rm -rf "$D"; mkdir -p "$D"; cd "$D"
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
-H() { python harness/lib/machine.py "$@"; }
+H() { python harness/lib/cli.py "$@"; }
 quiet_commit() { git add -A && git commit -q -m "$1" >/dev/null 2>&1 || true; }
 
 step "1. Repo mới + chép harness"
@@ -35,14 +35,14 @@ printf '## Đã làm\nadd(a, b)\n## Kiểm tra\npytest: 1 passed\n## Lệch\nkh�
 echo "-- thêm file ngoài phạm vi (C-SCOPE đỏ là đúng):"
 echo junk > stray.txt; H post T-EX-01 --dry || true; rm stray.txt
 H post T-EX-01
-bash harness/tools/fin.sh T-EX-01 "hàm cộng" 2>/dev/null | tail -2
+H finish T-EX-01 "hàm cộng"
 
 step "3. Task cần người duyệt: T-EX-02"
 H start T-EX-02; quiet_commit "harness: start T-EX-02"
 mkdir -p docs; printf '# calc\n## Cách dùng\nadd(2, 3)\n## Giới hạn\nchỉ số\n' > docs/calc.md
 printf '## Đã làm\ntài liệu\n## Kiểm tra\npost dry\n## Lệch\nkhông\n## Chưa xong\nchờ duyệt\n' > harness/results/T-EX-02.md
 H post T-EX-02 || echo "(mã 3 = chờ người)"
-bash harness/tools/fin.sh T-EX-02 "tài liệu" 2>/dev/null | tail -2
+H finish T-EX-02 "tài liệu"
 
 step "4. Duyệt do AI ký thì không tính"
 printf '{"reviewer": "Owner", "date": "2026-11-28", "items": {"doc-read": {"note": "ok"}}}' > harness/approvals/T-EX-02.json
@@ -66,7 +66,7 @@ H integrate T-EX-GATE || true
 printf '{"reviewer": "Owner", "date": "2026-11-28", "items": {"gate": {"note": "phase ổn"}}}' > harness/approvals/T-EX-GATE.json
 git add harness/approvals/T-EX-GATE.json; git commit -q -m "duyệt cổng EX"
 H post T-EX-GATE
-bash harness/tools/fin.sh T-EX-GATE "cổng EX" 2>/dev/null | tail -2
+H finish T-EX-GATE "cổng EX"
 
 step "6. Kết quả"
 H report

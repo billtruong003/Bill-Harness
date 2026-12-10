@@ -184,8 +184,8 @@ footer{color:var(--muted);font-size:13.5px;margin-top:64px;padding-top:20px;bord
         <path class="ar" d="M100 100H168" marker-end="url(#ah)"/><text class="lb" x="134" y="92" text-anchor="middle">start</text>
         <path class="ar" d="M280 92L378 54" marker-end="url(#ah)"/><text class="lb" x="318" y="62">post: pass</text>
         <path class="ar" d="M280 108L378 146" marker-end="url(#ah)"/><text class="lb" x="296" y="146">post: exit 3</text>
-        <path class="ar" d="M490 54L608 94" marker-end="url(#ah)"/><text class="lb" x="550" y="60">fin.sh</text>
-        <path class="ar" d="M510 148L608 108" marker-end="url(#ah)"/><text class="lb" x="555" y="148">fin.sh*</text>
+        <path class="ar" d="M490 54L608 94" marker-end="url(#ah)"/><text class="lb" x="550" y="60">finish</text>
+        <path class="ar" d="M510 148L608 108" marker-end="url(#ah)"/><text class="lb" x="555" y="148">finish*</text>
         <path class="ar" d="M205 80C190 30 260 30 245 78" marker-end="url(#ah)"/><text class="lb" x="225" y="26" text-anchor="middle">post: red, fix, post again</text>
         <path class="ar" d="M210 120V178" marker-end="url(#ah)"/><text class="lb" x="104" y="155">3rd red</text>
         <path class="ar" d="M240 178V122" marker-end="url(#ah)"/><text class="lb" x="248" y="155">reopen</text>
@@ -215,7 +215,7 @@ footer{color:var(--muted);font-size:13.5px;margin-top:64px;padding-top:20px;bord
       <li><div><b>Do the work, write <code>harness/results/T-AUTH-01.md</code>, commit</b>Four sections: Đã làm, Kiểm tra, Lệch, Chưa xong (done, checks, deviations, not finished).</div></li>
       <li><div><b>Self-check, no attempt used</b><code>run post T-AUTH-01 --dry</code></div></li>
       <li><div><b>Real check</b><code>run post T-AUTH-01</code></div></li>
-      <li><div><b>Commit, integrate, commit the state</b><code>bash harness/tools/fin.sh T-AUTH-01 "user storage"</code></div></li>
+      <li><div><b>Commit, integrate, commit the state</b><code>run finish T-AUTH-01 "user storage"</code></div></li>
     </ol>
   </section>
 
@@ -275,8 +275,8 @@ bash examples/demo.sh</code></pre>
         <path class="ar" d="M100 100H168" marker-end="url(#ah)"/><text class="lb" x="134" y="92" text-anchor="middle">start</text>
         <path class="ar" d="M280 92L378 54" marker-end="url(#ah)"/><text class="lb" x="318" y="62">post xanh</text>
         <path class="ar" d="M280 108L378 146" marker-end="url(#ah)"/><text class="lb" x="300" y="146">post mã 3</text>
-        <path class="ar" d="M490 54L608 94" marker-end="url(#ah)"/><text class="lb" x="550" y="60">fin.sh</text>
-        <path class="ar" d="M510 148L608 108" marker-end="url(#ah)"/><text class="lb" x="555" y="148">fin.sh*</text>
+        <path class="ar" d="M490 54L608 94" marker-end="url(#ah)"/><text class="lb" x="550" y="60">finish</text>
+        <path class="ar" d="M510 148L608 108" marker-end="url(#ah)"/><text class="lb" x="555" y="148">finish*</text>
         <path class="ar" d="M205 80C190 30 260 30 245 78" marker-end="url(#ah)"/><text class="lb" x="225" y="26" text-anchor="middle">post đỏ: sửa, post lại</text>
         <path class="ar" d="M210 120V178" marker-end="url(#ah)"/><text class="lb" x="92" y="155">đỏ lần thứ 3</text>
         <path class="ar" d="M240 178V122" marker-end="url(#ah)"/><text class="lb" x="248" y="155">reopen</text>
@@ -306,7 +306,7 @@ bash examples/demo.sh</code></pre>
       <li><div><b>Làm việc, viết <code>harness/results/T-AUTH-01.md</code>, commit</b>Bốn mục: Đã làm, Kiểm tra, Lệch, Chưa xong.</div></li>
       <li><div><b>Tự kiểm, không tính lượt</b><code>run post T-AUTH-01 --dry</code></div></li>
       <li><div><b>Chấm thật</b><code>run post T-AUTH-01</code></div></li>
-      <li><div><b>Commit, tích hợp, commit trạng thái</b><code>bash harness/tools/fin.sh T-AUTH-01 "lưu người dùng"</code></div></li>
+      <li><div><b>Commit, tích hợp, commit trạng thái</b><code>run finish T-AUTH-01 "lưu người dùng"</code></div></li>
     </ol>
   </section>
 
@@ -339,7 +339,7 @@ const DOCS = {
     ["04-user-guide", "User guide", "User guide", "Plan, write tasks, hand out work, check, approve"],
     ["05-core-concepts", "Concepts", "Core concepts", "Statuses, scope, attempts, debt, what is enforced"],
     ["06-reference-config", "Reference", "Config", "Every key of config.json"],
-    ["07-reference-commands", "Reference", "Commands", "Every command, auto.ps1, generated files"],
+    ["07-reference-commands", "Reference", "Commands", "Every command, autopilot, memory, quarantine"],
     ["08-reference-checks", "Reference", "Checks", "Task file format and every check kind"],
     ["09-extending", "Reference", "Extending", "Inside harness/, adding a check kind"],
     ["10-unity", "Reference", "Unity and SpacetimeDB", "Only for Unity or SpacetimeDB projects"],
@@ -352,7 +352,7 @@ const DOCS = {
     ["04-user-guide", "Hướng dẫn", "Hướng dẫn sử dụng", "Lên kế hoạch, viết task, giao việc, chấm, duyệt"],
     ["05-core-concepts", "Khái niệm", "Khái niệm cốt lõi", "Trạng thái, phạm vi, lượt, nợ duyệt, cái gì bị chặn"],
     ["06-reference-config", "Tra cứu", "Cấu hình", "Từng khoá của config.json"],
-    ["07-reference-commands", "Tra cứu", "Bảng lệnh", "Mọi lệnh, auto.ps1, file harness tạo ra"],
+    ["07-reference-commands", "Tra cứu", "Bảng lệnh", "Mọi lệnh, autopilot, bộ nhớ, quarantine"],
     ["08-reference-checks", "Tra cứu", "Check", "Định dạng file task và từng loại check"],
     ["09-extending", "Tra cứu", "Mở rộng", "Bên trong harness/, thêm loại check mới"],
     ["10-unity", "Tra cứu", "Unity và SpacetimeDB", "Chỉ cho dự án Unity hoặc SpacetimeDB"],

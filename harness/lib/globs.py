@@ -1,19 +1,24 @@
-"""Path patterns used for task file ownership. '**' crosses folders, '*' stays inside one."""
+"""Path glob patterns used for task file ownership and generic checks.
+
+'**' crosses folders; '*' stays inside one folder; '?' matches one non-slash char.
+"""
 import re
 from functools import lru_cache
+from typing import Iterable
 
 
-def norm(path):
-    p = path.replace(chr(92), "/").strip()
+def norm(path: str) -> str:
+    p = path.replace("\\", "/").strip()
     while p.startswith("./"):
         p = p[2:]
     return p.lstrip("/")
 
 
 @lru_cache(maxsize=None)
-def _regex(pattern):
+def _regex(pattern: str) -> re.Pattern:
     p = norm(pattern)
-    out, i = [], 0
+    out: list[str] = []
+    i = 0
     while i < len(p):
         if p.startswith("**/", i):
             out.append("(?:.*/)?")
@@ -33,15 +38,15 @@ def _regex(pattern):
     return re.compile("^" + "".join(out) + "$", re.IGNORECASE)
 
 
-def match(path, pattern):
+def match(path: str, pattern: str) -> bool:
     return bool(_regex(pattern).match(norm(path)))
 
 
-def match_any(path, patterns):
+def match_any(path: str, patterns: Iterable[str]) -> bool:
     return any(match(path, p) for p in patterns)
 
 
-def static_prefix(pattern):
+def static_prefix(pattern: str) -> str:
     p = norm(pattern)
     for i, ch in enumerate(p):
         if ch in "*?":
@@ -49,10 +54,14 @@ def static_prefix(pattern):
     return p
 
 
-def overlap(a, b):
-    """Conservative: True when two patterns could name the same file."""
+def _has_wildcard(pattern: str) -> bool:
+    return "*" in pattern or "?" in pattern
+
+
+def overlap(a: str, b: str) -> bool:
+    """Conservative overlap check: True when two path patterns can match the same file."""
     a, b = norm(a), norm(b)
-    wild_a, wild_b = any(c in a for c in "*?"), any(c in b for c in "*?")
+    wild_a, wild_b = _has_wildcard(a), _has_wildcard(b)
     if not wild_a and not wild_b:
         return a.lower() == b.lower()
     if not wild_a:
@@ -63,5 +72,13 @@ def overlap(a, b):
     return pa.startswith(pb) or pb.startswith(pa)
 
 
-def overlaps(set_a, set_b):
+def overlaps(set_a: Iterable[str], set_b: Iterable[str]) -> list[tuple[str, str]]:
     return sorted({(a, b) for a in set_a for b in set_b if overlap(a, b)})
+
+
+def touches_patterns(files: Iterable[str], patterns: Iterable[str]) -> bool:
+    """True if any path/pattern in files can match any pattern in patterns."""
+    pat_list = list(patterns)
+    if not pat_list:
+        return False
+    return any(overlap(f, p) for f in files for p in pat_list)

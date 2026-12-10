@@ -55,16 +55,16 @@ todo ──start──▶ running ──post──┬──▶ green ───�
 1. `start` mở task. Harness kiểm task có được mở chưa (phụ thuộc đã xong, cây git sạch...), rồi ghi lại commit hiện tại làm **commit gốc**.
 2. Người thi hành làm việc, viết file kết quả `harness/results/<ID>.md`, commit.
 3. `post` chấm task: chạy mọi check, so file đã đổi với phạm vi của task, rồi ghi trạng thái mới.
-4. `integrate` (thường gọi qua `fin.sh`) đánh dấu task đã xong ở commit hiện tại.
+4. `integrate` (hoặc gọi gọn qua `run finish`) xác minh `tree_sha` không đổi sau lần `post` xanh rồi đánh dấu task đã xong ở commit hiện tại.
 
 ## Khi `post` chạy, chuyện gì xảy ra
 
-1. Chạy lần lượt check của từng tiêu chí trong task.
-2. Thêm các check chung mà config gắn cho loại file task đụng tới, ví dụ lint cho mọi file `.py`.
-3. **C-SCOPE**: lấy mọi file đã đổi từ commit gốc tới giờ, gồm cả file chưa commit và file mới chưa bị `.gitignore` bỏ qua, rồi so với danh sách file task được phép đụng.
-4. **C-RESULT**: kiểm `harness/results/<ID>.md` có đủ bốn mục.
+1. Nếu `post --dry` trước đó đã xanh và `tree_sha` cây file không đổi, `post` thật tái sử dụng luôn kết quả cache đó.
+2. **Fail-fast (task thường)**: chạy **C-SCOPE** và **C-RESULT** trước (0.2s) — nếu đỏ thì dừng ngay, không tốn thời gian chạy test nặng. (Riêng cổng `GATE` luôn chạy đầy đủ.)
+3. Chạy check của từng tiêu chí (theo tầng `fast` / `group` / `full`) và các check chung của config/adapter.
+4. Kiểm tra cảnh báo **Test Budget** (nếu số dòng test mới vượt ngưỡng cỡ task).
 5. Gộp kết quả: có check đỏ hoặc lỗi thì task **red**; không đỏ mà còn mục chờ người thì **pending-human**; còn lại là **green**.
-6. Ghi log vào `harness/logs/<ID>/<n>/` và cập nhật `state.json`.
+6. Ghi log vào `harness/logs/<ID>/<n>/`, lưu `tree_sha` và cập nhật `state.json`.
 
 Mỗi check trả một trong bốn mã. Mã cho biết lỗi thuộc về ai:
 

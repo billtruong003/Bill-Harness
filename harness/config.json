@@ -1,12 +1,20 @@
 {
-  "_note": "Cấu hình của harness cho project này. Giải thích từng khoá ở docs/05_cau_hinh.md. Khoá bắt đầu bằng _ bị bỏ qua.",
+  "_note": "Cấu hình của harness cho project này. Giải thích từng khoá ở docs/vi/06-reference-config.md. Khoá bắt đầu bằng _ bị bỏ qua.",
   "project_name": "My Project",
   "reviewer": "Owner",
-  "ai_trailer": "noreply@anthropic.com",
+  "reviewer_email": "",
+  "ai_trailers": [
+    "noreply@anthropic.com",
+    "noreply@openai.com",
+    "noreply@google.com",
+    "noreply@github.com"
+  ],
   "device_name": "thiết bị",
   "branch": "main",
   "max_attempts": 3,
+  "adapters": [],
   "always_allowed": [],
+  "scope_ignore": [],
   "generic_checks": [],
   "bootstrap": {
     "env": [

@@ -35,7 +35,7 @@ A criterion can have several checks, and it passes when all of its checks pass. 
 | todo | chưa (not started), or hoãn (deferred) | not started | `start` |
 | running | đang (in progress) | being worked on | `post` |
 | red | đỏ (red) | the last post had a red check | fix, then `post` |
-| green | xanh (green) | every check passed | `integrate` / `fin.sh` |
+| green | xanh (green) | every check passed | `integrate` / `run finish` |
 | pending-human | chờ người (waiting for a person) | only items waiting for approval are left | approve, then `post`, or `integrate` (except for the gate) |
 | integrated | xong (done) | integrated | `audit` reruns the checks |
 | escalated | kẹt (stuck) | red on every allowed attempt | `reopen` (a person decides) |
@@ -53,7 +53,7 @@ On `start`, the harness records the current commit as the base commit. When grad
 
 From that set, the harness does not count:
 
-- files from commits whose subject starts with `harness:` (the coordinator's work),
+- files **inside `harness/`** from commits whose subject starts with `harness:` (coordinator work; source files outside `harness/` still count in C-SCOPE),
 - files from commits carrying the ID of another task that is done or escalated (`T-AUTH-03: ...`), if the file is inside that other task's scope,
 - files matching `scope_ignore` in the config,
 - approval files that the reviewer committed validly.
@@ -95,7 +95,7 @@ The harness is a few commands you run. No process runs in the background, and ev
 - `start` refuses when dependencies are not done, the phase is not armed or still has a MISSING criterion, a phase listed in `after` is not done, the git working tree is not clean, or an open task (running or red) touches the same files.
 - If the task data has errors, `start`, `post` and `next` all stop and print the errors.
 - `post` counts attempts, locks the task when it runs out of attempts, and refuses to post a task that is not open.
-- `integrate` only accepts green or pending-human tasks, requires a clean tree, and refuses a gate that has not been approved.
+- `integrate` / `finish` only accepts green or pending-human tasks, requires a clean tree, verifies `tree_sha` still matches the green `post`, and refuses a gate that has not been approved.
 - C-SCOPE goes red when a task changes files outside its scope or touches a forbidden path.
 - An invalid approval file does not count.
 - The attempt count in `state.json` cannot be lowered through harness commands.
@@ -103,7 +103,7 @@ The harness is a few commands you run. No process runs in the background, and ev
 **Conventions the harness cannot check:**
 
 - One task at a time. `next` only suggests tasks within the `--max` limit (1 by default), but `start` still accepts a second task if it does not touch the open task's files.
-- `harness:` commits belong to the coordinator. When grading scope, the harness skips every commit with this subject, no matter who wrote it. An agent that gives its own commit a `harness:` subject can get around C-SCOPE.
+- `harness:` commits only exempt files inside `harness/`; any source file changed in a `harness:` commit still fails C-SCOPE.
 - The reviewer commits the approval file themselves. The harness only checks for an AI co-author line. It does not know who actually ran the commit.
 - The content of the result file is true. The harness only checks that the four headings are there.
 - The instructions in `prompt` and `CLAUDE.md` are just text, and the agent may not follow them.

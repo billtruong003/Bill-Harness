@@ -16,7 +16,7 @@ Khoá không ghi thì dùng giá trị mặc định. Khoá bắt đầu bằng 
 | `generic_checks` | `[]` | check tự thêm vào task đụng loại file nhất định (xem dưới) |
 | `bootstrap` | `{}` | mục kiểm môi trường theo giai đoạn (xem dưới) |
 | `test_sources` | `{"roots": [], "ext": [".cs"], ...}` | nơi tìm tên test có sẵn để cảnh báo check không có răng. Chỉ dùng cho check `ut`, `et`, `dt` |
-| `scope_ignore` | `[]` | glob của file mà công cụ tự ghi lại mỗi lần chạy (material của pack, settings của editor). C-SCOPE bỏ qua chúng và ghi rõ số file đã bỏ qua. Tên cũ `scope_unity_rewrites` vẫn đọc |
+| `scope_ignore` | `[]` | glob của file mà công cụ tự ghi lại mỗi lần chạy (material của pack, settings của editor). C-SCOPE bỏ qua chúng và ghi rõ số file đã bỏ qua |
 
 ## `generic_checks`
 
@@ -90,14 +90,23 @@ Chỉ cần khi dự án dùng Unity hoặc server SpacetimeDB. Ý nghĩa và c�
 | `bots_dll` | công cụ đo tải cho check `bots` |
 | `seed_config`, `seed_sql`, `server_probe_sql` | dữ liệu mồi sau `run server publish` |
 
-## Biến môi trường
+## Biến môi trường & Khoá v2 (Adapter, Hybrid Memory, Autopilot, Test Budget)
 
-| Biến | Nghĩa |
+| Khoá config | Mặc định | Nghĩa |
+|---|---|---|
+| `adapters` | `[]` | danh sách adapter bật (`"unity"`, `"spacetimedb"`, `"playwright"`). Tự phát hiện `unity`/`spacetimedb` nếu config có khoá tương ứng |
+| `ai_trailers` | 4 trailer phổ biến | danh sách trailer AI (Claude, OpenAI, Google, GitHub) bị chặn trong file duyệt |
+| `reviewer_email` | `""` | nếu đặt, email commit file duyệt phải khớp chính xác |
+| `test_budget` | `{"S":150,"M":300,"L":500}` | ngưỡng dòng test mới theo cỡ task; đặt `test_budget_mode: "fail"` để bắt cứng |
+| `flaky_threshold` | `2` | số lần flake để tự động đưa test vào `harness/quarantine.json` |
+| `memory` | `{"embedder":"auto","max_prompt_tokens":850}` | cấu hình Hybrid Memory (`embedder`: `auto`/`fastembed`/`ollama`/`http`/`none`) |
+| `autopilot` | `{}` | cấu hình runner (`models`: routing theo `S`/`M`/`L`/`retry`/`reviewer`, `allow_login`, `custom_cmd`) |
+| `playwright` | `{}` | cấu hình adapter Playwright (`cmd`, `cwd`, `base_url`, `smoke_when`, `smoke_spec`) |
+
+| Biến môi trường | Nghĩa |
 |---|---|
-| `HARNESS_STATE` (tên cũ `GR_STATE`) | dùng file state khác, để thử lệnh mà không đụng state thật |
-| `HARNESS_COAUTHOR` | dòng đồng tác giả trong commit của `fin.sh`. Không đặt thì dùng dòng của Claude, đặt rỗng thì không ghi |
-| `PYTHON` | python mà `run.sh` và `fin.sh` dùng, ví dụ `python3` |
-
-Biến riêng của các script Unity ở [Dự án Unity](10-unity.md#công-cụ-chạy-tay).
+| `HARNESS_STATE` | dùng file state khác để thử lệnh mà không đụng `state.json` thật |
+| `HARNESS_COAUTHOR` | dòng đồng tác giả cho `run finish` (để trống thì không ghi) |
+| `PYTHON` | python mà `run.sh` dùng, ví dụ `python3` |
 
 Tiếp theo: [Bảng lệnh](07-reference-commands.md).

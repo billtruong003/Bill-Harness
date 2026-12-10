@@ -110,7 +110,7 @@ Thêm đoạn sau vào `CLAUDE.md` ở gốc repo (hoặc file hướng dẫn t�
 
 Việc đi qua `harness/`. Đọc `harness/PLAN.md` và chạy `powershell -File harness/run.ps1 status` trước khi làm.
 
-- Mỗi lần một task: `run.ps1 next` → `start <ID>` → làm → `post <ID> --dry` → `post <ID>` → `bash harness/tools/fin.sh <ID> "mô tả"`.
+- Mỗi lần một task: `run next` → `start <ID>` → làm → `post <ID> --dry` → `post <ID>` → `run finish <ID> "mô tả"`.
 - Chỉ sửa file trong phạm vi của task (`run.ps1 prompt <ID>` in ra phạm vi). Cần file khác thì dừng và hỏi.
 - Không bao giờ tạo, sửa hay commit `harness/approvals/`. Không sửa `harness/thresholds.json`.
 - Không nới tiêu chí cho xanh. Thấy check sai thì dừng và báo.
@@ -226,18 +226,16 @@ Task kẹt lâu mới mở lại thì thêm `--base HEAD`, để những commit 
 ## 5. Tích hợp
 
 ```
-> bash harness/tools/fin.sh T-AUTH-01 "lưu người dùng"
+> run finish T-AUTH-01 "lưu người dùng"
 T-AUTH-01 đã tích hợp ở ca15b31b
-caf991b harness: state after T-AUTH-01
-ca15b31 T-AUTH-01: lưu người dùng
 ```
 
-`fin.sh` làm ba việc: commit những gì còn lại của task, gọi `run integrate`, rồi commit `state.json` với tiêu đề `harness: state after ...`. Commit do `fin.sh` tạo có dòng `Co-Authored-By` của Claude. Đặt biến `HARNESS_COAUTHOR` để đổi dòng đó, đặt rỗng để bỏ hẳn.
+`run finish` chạy thuần Python (mọi hệ điều hành): xác minh `tree_sha` không đổi sau lần `post` xanh, commit phần còn lại của task, gọi `integrate`, ghi tóm tắt vào Hybrid Memory (`harness/memory/index.db`), rồi commit `state.json` với tiêu đề `harness: state after ...`. Đặt biến `HARNESS_COAUTHOR` (hoặc `--coauthor`) nếu muốn thêm dòng đồng tác giả.
 
-`integrate` chỉ nhận task xanh hoặc chờ người, và cây git phải sạch. Task thường đang chờ người vẫn tích hợp được: mục chưa duyệt thành **nợ duyệt**, công việc phía sau không bị chặn.
+`integrate` chỉ nhận task xanh hoặc chờ người, cây git phải sạch và `tree_sha` khớp lần `post` xanh. Task thường đang chờ người vẫn tích hợp được: mục chưa duyệt thành **nợ duyệt**, công việc phía sau không bị chặn.
 
 ```
-> bash harness/tools/fin.sh T-AUTH-02 "API đăng nhập"
+> run finish T-AUTH-02 "API đăng nhập"
 T-AUTH-02 đã tích hợp ở 874522b4, còn nợ duyệt: login-msg
 > run status
 AUTH Đăng nhập                            2/4   chưa 2  nợ duyệt 1
@@ -285,7 +283,7 @@ File duyệt chỉ được tính khi đủ các điều kiện sau. Thiếu đi
 - `date` dạng `YYYY-MM-DD`.
 - Mỗi mục đồng ý có `note` không rỗng. Mục chưa ổn thì bỏ ra khỏi `items` và báo người làm.
 - File đã commit và không bị sửa sau commit.
-- Commit cuối chạm vào file không chứa dòng đồng tác giả của AI (mặc định là chữ `noreply@anthropic.com`, đổi ở `ai_trailer`). Vì vậy đừng nhờ agent commit hộ.
+- Commit cuối chạm vào file không chứa dòng đồng tác giả của AI (chặn các trailer phổ biến trong `ai_trailers`: Claude, OpenAI, Google, GitHub). Bạn có thể chạy gọn `run approve T-AUTH-02` trên terminal để tự ghi và commit sạch.
 
 Duyệt xong thì cho harness đọc lại. Task còn mở (chưa tích hợp, hoặc là cổng) thì `run post <ID>`. Task đã tích hợp với nợ duyệt thì chạy audit:
 
@@ -333,7 +331,7 @@ Lan đọc báo cáo, thử đăng ký và đăng nhập, rồi duyệt mục `g
 T-AUTH-GATE: GREEN
   ĐẠT  #1     C-AUDIT[AUTH]         audit AUTH: 3 task xanh
   ĐẠT  #2     C-MANUAL[gate]        Lan đã duyệt: Đã thử đăng ký, đăng nhập đúng và sai
-> bash harness/tools/fin.sh T-AUTH-GATE "cổng AUTH"
+> run finish T-AUTH-GATE "cổng AUTH"
 T-AUTH-GATE đã tích hợp ở 256bdff0
 ```
 
@@ -343,36 +341,32 @@ Phase AUTH xong.
 
 Có ba mức tự động.
 
-**Bạn điều phối, agent làm từng task.** Bạn `start`, đưa lời dặn cho Claude, xem diff, rồi `post` và `fin.sh`. Chậm nhưng bạn thấy hết.
+**Bạn điều phối, agent làm từng task.** Bạn `start`, đưa lời dặn cho agent, xem diff, rồi `post` và `run finish`. Chậm nhưng bạn thấy hết.
 
-**Một phiên Claude điều phối cả phase.** Giao cho nó: "Chạy phase AUTH qua harness tới cổng. Mỗi task: start, làm (hoặc giao subagent với lời dặn từ `run prompt`), post, fin.sh. Dừng ở cổng để mình duyệt." Phiên điều phối giữ thứ tự, sửa check sai bằng commit `harness:` và ghi bài học. Bạn chỉ quay lại ở các mục chờ duyệt và ở cổng.
+**Một phiên agent điều phối cả phase.** Giao cho nó: "Chạy phase AUTH qua harness tới cổng. Mỗi task: start, làm (hoặc giao subagent với lời dặn từ `run prompt`), post, run finish. Dừng ở cổng để mình duyệt." Phiên điều phối giữ thứ tự, sửa check sai bằng commit `harness:` và ghi bài học. Bạn chỉ quay lại ở các mục chờ duyệt và ở cổng.
 
-**Chạy không người trông** với `auto.ps1` (chỉ Windows PowerShell, cần Claude Code CLI và API key):
+**Chạy xuyên đêm không người trông** với `run autopilot` (chạy thuần Python mọi hệ điều hành, hỗ trợ `claude`, `codex`, `gemini`, `custom`):
 
-```powershell
-$env:ANTHROPIC_API_KEY = "<key của bạn>"
-powershell -File harness/auto.ps1 -Phase AUTH -TaskBudget 10 -TotalBudget 40
+```bash
+run preflight --phase AUTH
+run autopilot --phase AUTH --budget 50 --task-budget 15 --runner claude
 ```
 
-Script làm một task: kiểm trần tiền theo sổ chi tiêu `harness/logs/auto/spend.json`, chọn task đầu tiên mở được (hoặc task ở `-Id`), `start`, gọi `claude -p` với lời dặn của harness và trần tiền cho task đó. Agent không được chạy `git push` hay `ssh` và không được sửa `approvals/` hay `thresholds.json`. Xong lượt, script kiểm lại hai thư mục đó, rồi `post`. Xanh hoặc chờ người thì gọi `fin.sh`, đỏ thì dừng.
+Autopilot mở phiên sạch kèm Hybrid Memory cho từng task → chạy Worker → chấm cơ học fail-fast → chạy **Adversarial Reviewer Agent** độc lập chấm diff chống xanh giả/test rác → tự retry kèm tóm tắt lỗi nén nếu đỏ → nếu kẹt hết lượt thì lưu `failed.patch` + rollback sạch repo rồi **nhảy sang nhánh task độc lập chạy tiếp** → tự `audit` sau mỗi nhóm → cập nhật `harness/MORNING_BRIEF.md`. Tham số đầy đủ ở [Bảng lệnh](07-reference-commands.md#chạy-tự-động-xuyên-đêm-autopilot).
 
-`autoloop.ps1` gọi `auto.ps1` lặp lại cho tới khi hết task mở được, chỉ còn cổng, có task đỏ, hoặc tiền còn dưới mức tối thiểu:
+## 9. Ghi bài học và bộ nhớ dự án
 
-```powershell
-powershell -File harness/autoloop.ps1 -Phase AUTH -StartBalance 50 -MinLeft 4 -TaskCap 15
-```
+Khi một lỗi tốn thời gian hoặc lặp lại, ghi vào `lessons.md` hoặc trực tiếp vào Hybrid Memory (`index.db`):
 
-Báo cáo ghi ở `harness/logs/auto/REPORT.md`. Cổng không bao giờ tự qua, vì nó luôn chờ người duyệt. Số tiền là số `claude` tự báo sau mỗi lượt, không phải số dư thật trên tài khoản. Tham số đầy đủ ở [Bảng lệnh](07-reference-commands.md#autops1-và-autoloopps1).
-
-## 9. Ghi bài học
-
-Khi một lỗi tốn hơn 20 phút hoặc lặp lại lần hai, ghi nó lại:
-
-```powershell
-python harness/lib/rules.py add --task T-AUTH-02 --check C-SCOPE --kind scope `
-  --symptom "Commit dính file .env.local" `
-  --cause "Script dev tạo .env.local mà .gitignore chưa có" `
+```bash
+run lesson add --task T-AUTH-02 --check C-SCOPE --kind scope \
+  --symptom "Commit dính file .env.local" \
+  --cause "Script dev tạo .env.local mà .gitignore chưa có" \
   --fix "Thêm .env.local vào .gitignore; task không bao giờ commit file .env"
+
+# Hoặc lưu thẳng vào Hybrid Memory (tự lọc theo ngữ nghĩa khi mở task sau):
+run mem add --kind pitfall --topic env:gitignore \
+  --title "Không commit .env.local" --body "Thêm .env.local vào .gitignore"
 ```
 
 Lệnh thêm một dòng vào `harness/lessons.md` và sinh lại `harness/rules.gen.md`. Mọi lời dặn từ `run prompt` về sau đều chép các luật trong `rules.gen.md`, nên agent sau không lặp lỗi cũ. Bài học chỉ để nhớ, không cần thành luật, thì ghi `--check -`. `lessons.md` chỉ thêm dòng, không sửa dòng cũ.

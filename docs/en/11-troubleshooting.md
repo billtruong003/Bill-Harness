@@ -32,8 +32,9 @@ Look for the message you got in the first column. The harness prints its message
 
 | You see | Why | What to do |
 |---|---|---|
-| `T-AUTH-GATE là cổng và còn chờ duyệt` (T-AUTH-GATE is a gate and is still waiting for approval) | a gate must be approved first | approve it, `run post`, then `fin.sh` |
-| `còn N file chưa commit` (N files still uncommitted) on integrate | the working tree is not clean | commit, or use `fin.sh` (it commits for you) |
+| `T-AUTH-GATE là cổng và còn chờ duyệt` (T-AUTH-GATE is a gate and is still waiting for approval) | a gate must be approved first | run `run approve T-AUTH-GATE`, `run post`, then `run finish` |
+| `còn N file chưa commit` (N files still uncommitted) on integrate | the working tree is not clean | commit, or use `run finish` (it commits for you) |
+| `từ chối tích hợp ...: nội dung file đã thay đổi sau lần post xanh` (files changed after green post) | files were modified after `post` passed | rerun `run post`, then `integrate` / `finish` |
 | Task escalated | red `max_attempts` times | write `DIAGNOSIS.md`, fix the root cause, `run reopen --reason "..."` |
 | `từ chối lưu: attempts của ... giảm` (refusing to save: attempts of ... went down) | someone copied an old `state.json` over the current one | restore `state.json` from git. To get more attempts, use `reopen` |
 | `HỒI QUY T-AUTH-01: ...` (REGRESSION T-AUTH-01: ...) during audit | later work broke earlier work | fix it in a new task, or in the gate (add files through `PATCH`) |
@@ -42,7 +43,7 @@ Look for the message you got in the first column. The harness prints its message
 
 | You see | Why | What to do |
 |---|---|---|
-| `fin.sh` reports `python: not found` (macOS, Linux) | the machine only has `python3` | `export PYTHON=python3` |
+| `run.sh` reports `python: not found` (macOS, Linux) | the machine only has `python3` | `export PYTHON=python3` |
 | Warning `LF will be replaced by CRLF` | Git on Windows | harmless. `harness/.gitattributes` keeps `.sh` and `.py` files at LF |
 | Vietnamese text is garbled in PowerShell | the console code page | `chcp 65001`, or use Windows Terminal |
 | You want to try commands without touching the real state | | copy `state.json` somewhere else and point `HARNESS_STATE` at the copy |
@@ -50,8 +51,8 @@ Look for the message you got in the first column. The harness prints its message
 ## Checking the harness itself
 
 ```
-powershell -File harness/test.ps1
-bash examples/demo.sh
+python -m unittest discover -s harness/tests -t harness -v
+python examples/demo_autopilot.py
 ```
 
 The first command runs the harness test suite on temporary repos. The second runs a full sample phase. If both pass and your project still fails, the problem is in your task data, your config or your environment.

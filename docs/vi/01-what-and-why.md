@@ -19,7 +19,7 @@ Giao việc cho agent AI thì nhanh. Cái khó là biết việc đã xong thậ
 
 Harness gồm vài script Python (chỉ dùng thư viện chuẩn) và vài file dữ liệu nằm ngay trong repo. Không có server, không có dịch vụ ngoài, không cần tài khoản. Trạng thái từng task nằm trong `harness/state.json`, lịch sử nằm trong git.
 
-Harness không viết code và không tự gọi AI. Ngoại lệ duy nhất là script tuỳ chọn `auto.ps1`, script này gọi Claude Code để làm từng task. Harness cũng không thay CI: nó chạy trên máy bạn, trên một branch, lần lượt từng task. CI của bạn vẫn chạy như cũ.
+Harness không tự viết code — nó điều phối và kiểm chứng agent AI (`run autopilot` hỗ trợ Claude Code, Codex, Gemini CLI hoặc CLI tự cấu hình) kèm một **Adversarial Reviewer Agent** độc lập chấm diff, bộ nhớ Hybrid (`harness/memory/index.db`) chống quên khi compact, và sổ cách ly flaky test (`quarantine.json`). Harness không thay CI: nó chạy cục bộ trên máy bạn, trên một branch, lần lượt từng task. CI của bạn vẫn chạy như cũ.
 
 Harness không ngăn được người cố tình lách. Nó dựa vào git, mà ai có quyền ghi vào repo cũng có thể sửa `state.json`, viết commit `harness:` hay tự commit file duyệt. Điều harness làm được là khiến những việc đó hiện rõ trong lịch sử git, thay vì lặng lẽ xảy ra. Trang [Khái niệm](05-core-concepts.md#harness-chặn-gì-và-không-chặn-gì) liệt kê cụ thể cái gì được code chặn, cái gì chỉ là quy ước.
 

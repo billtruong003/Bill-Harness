@@ -1,3 +1,5 @@
 logs/
 __pycache__/
-*.tmp
+lib/__pycache__/
+lib/adapters/__pycache__/
+memory/index.db*

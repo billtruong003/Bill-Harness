@@ -55,16 +55,16 @@ todo ──start──▶ running ──post──┬──▶ green ───�
 1. `start` opens the task. The harness checks whether the task may be opened (its dependencies are done, the git working tree is clean, and so on), then records the current commit as the **base commit**.
 2. The implementer does the work, writes the result file `harness/results/<ID>.md`, and commits.
 3. `post` grades the task: it runs every check, compares the changed files with the task's scope, then records the new status.
-4. `integrate` (usually called through `fin.sh`) marks the task as done at the current commit.
+4. `integrate` (or `run finish`) verifies that `tree_sha` matches the green `post` and marks the task done at the current commit.
 
 ## What happens when `post` runs
 
-1. It runs the checks of each criterion in the task, one after another.
-2. It adds the shared checks that the config attaches to the file types the task touches, for example a lint for every `.py` file.
-3. **C-SCOPE**: it takes every file changed since the base commit, including uncommitted files and new files not ignored by `.gitignore`, and compares them with the list of files the task may touch.
-4. **C-RESULT**: it checks that `harness/results/<ID>.md` has all four sections.
-5. It combines the results: any red or errored check makes the task **red**; no red but still pending-human items makes it **pending-human**; otherwise it is **green**.
-6. It writes the log to `harness/logs/<ID>/<n>/` and updates `state.json`.
+1. If an earlier `post --dry` passed and the workspace `tree_sha` has not changed, real `post` reuses that cached verdict instead of re-running heavy tests.
+2. **Fail-fast (normal tasks)**: runs **C-SCOPE** and **C-RESULT** first (~0.2s) — if either fails, it stops immediately before running heavy tests. (Gates always run every check.)
+3. Runs each criterion's checks (filtered by `fast` / `group` / `full` tier) plus config and adapter generic checks.
+4. Checks **Test Budget** (warns if newly added test lines exceed the task size budget).
+5. Combines results: any red or errored check makes the task **red**; no red but pending-human items makes it **pending-human**; otherwise **green**.
+6. Writes logs under `harness/logs/<ID>/<n>/`, records `tree_sha`, and updates `state.json`.
 
 Each check returns one of four codes. The code tells you whose problem it is:
 

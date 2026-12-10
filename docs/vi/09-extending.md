@@ -6,36 +6,47 @@ Trang này cho người muốn sửa harness: thêm loại check, đổi lời d
 
 | Đường dẫn | Là gì | Ai sửa |
 |---|---|---|
-| `run.ps1`, `run.sh` | lối vào các lệnh, gọi `lib/machine.py` | ít khi sửa |
+| `run.ps1`, `run.sh` | lối vào các lệnh, gọi `lib/cli.py` | ít khi sửa |
 | `config.json` | cấu hình dự án | người điều phối |
 | `tasks/*.py` | dữ liệu phase và task | người điều phối |
 | `PLAN.md` | bối cảnh, quyết định, luật riêng | người điều phối |
 | `CONTRACTS.md` | check gọi gì, đọc kết quả ở đâu, để người thi hành hiểu check | người điều phối |
 | `prompts/task.md.tmpl` | mẫu lời dặn của `run prompt` | người điều phối |
-| `lessons.md` | bài học, chỉ thêm dòng | `rules.py add` |
+| `lessons.md` | bài học, chỉ thêm dòng | `run lesson add` |
+| `memory/core.md`, `memory/index.db` | Pin Memory (≤30 dòng) và Hybrid Memory (SQLite FTS5 + Vector) | `core.md` người sửa; `index.db` tự động (`run mem`) |
+| `quarantine.json` | sổ cách ly flaky test thống nhất | tự động (`run quarantine`) |
 | `thresholds.json` | ngưỡng số. Hiện chỉ check `bots` đọc, nhưng không task nào được sửa nó | người duyệt |
 | `approvals/` | file duyệt | chỉ người duyệt |
 | `results/` | file kết quả của từng task | người thi hành |
 | `gates/`, `baseline/` | báo cáo cổng, danh sách test cũ (Unity) | lệnh của harness |
-| `tools/fin.sh` | commit, tích hợp, commit state | |
-| `auto.ps1`, `autoloop.ps1` | chạy task bằng Claude Code không người trông | |
-| `lib/` | mã nguồn | người điều phối, qua commit `harness:` |
+| `MORNING_BRIEF.md` | báo cáo tổng hợp sau phiên `run autopilot` xuyên đêm | tự động |
+| `lib/` | mã nguồn lõi + `adapters/` (`unity`, `spacetimedb`, `playwright`) | người điều phối, qua commit `harness:` |
 | `tests/` | test của chính harness | |
 
 ## Mã nguồn trong `lib/`
 
 | File | Làm gì |
 |---|---|
-| `machine.py` | các lệnh `run ...`, trạng thái task, luật chuyển trạng thái, lưu `state.json` |
-| `tasks.py` | đọc `tasks/*.py`, áp `PATCH`, kiểm dữ liệu (`validate`), tính phạm vi file của task |
-| `dsl.py` | các hàm `T`, `C`, `cmd`, `doc`... Chỉ tạo dict, không có tác dụng phụ |
-| `checks.py` | chạy từng loại check, C-SCOPE, C-RESULT, check chung, chạy test Unity và .NET |
-| `approvals.py` | đọc và xác thực file duyệt, tạo mẫu `approval-request.json` |
-| `report.py` | sinh `TASKS.md`, `STATUS.md`, báo cáo cổng, lời dặn |
-| `bootstrap.py` | các mục kiểm môi trường, lệnh `server` của SpacetimeDB |
-| `rules.py` | `lessons.md` và `rules.gen.md` |
+| `cli.py` | điểm vào CLI thống nhất (`run ...`) |
+| `machine.py` | máy trạng thái task, lệnh `start`, `post`, `finish`, `approve`, `preflight`, `audit` |
+| `models.py` | `dataclass` cho kết quả check (`CheckResult`), mã thoát, hằng số |
+| `config.py` | đọc `config.json`, mặc định, danh sách `ai_trailers` và auto-detect adapter |
+| `git_ops.py` | thao tác git sạch (parse rename, khoá `tree_sha`, commit, `failed.patch`, rollback) |
+| `state.py` | đọc/ghi `state.json` nguyên tử + ratchet không giảm `attempts` |
+| `tasks.py` | đọc `tasks/*.py`, áp `PATCH` cộng dồn, kiểm dữ liệu (`validate`), tính phạm vi file |
+| `dsl.py` | các hàm `T`, `C`, `cmd`, `doc`, `manual`, `playwright`, `ut`, `dt`... |
+| `checks.py` | lõi check (fail-fast, cache `tree_sha`, Ratchet 3 tầng, nén log lỗi, Test Budget, C-SCOPE, C-RESULT) |
+| `quarantine.py` | sổ cách ly flaky test thống nhất (`harness/quarantine.json`) |
+| `memory.py` | Hybrid Memory: Pin `core.md` + SQLite FTS5 + Vector Embedding pluggable + auto-supersede |
+| `runners.py` | runner đa agent (`claude`, `codex`, `gemini`, `custom`) + model routing + watchdog + backoff 429 |
+| `reviewer.py` | Adversarial Reviewer Agent độc lập chấm diff trả JSON `approve`/`reject` |
+| `autopilot.py` | orchestrator chạy xuyên đêm (auto-retry, rollback & skip-and-continue, group audit, `MORNING_BRIEF.md`) |
+| `approvals.py` | xác thực file duyệt đa-AI (`ai_trailers`, `reviewer_email`), tạo mẫu duyệt |
+| `report.py` | sinh `TASKS.md`, `STATUS.md`, báo cáo cổng, lời dặn kèm `{{MEMORY}}` |
+| `bootstrap.py` | kiểm môi trường lõi + ủy quyền kiểm tra từng adapter |
+| `rules.py` | `lessons.md` và `rules.gen.md` (qua `run lesson`) |
 | `globs.py` | so khớp đường dẫn với `*`, `**` |
-| `project.py` | giá trị mặc định của config |
+| `adapters/` | `unity.py`, `spacetimedb.py`, `playwright.py` — thêm stack mới chỉ cần thêm 1 file |
 
 ## Thêm một loại check
 
@@ -88,6 +99,7 @@ Không muốn sửa code thì dùng `cmd` với một script nhỏ của dự á
 | `{{TASK_BLOCK}}` | khối mô tả task như trong `TASKS.md` |
 | `{{OWNS}}`, `{{NEW}}`, `{{ALWAYS}}`, `{{FORBIDDEN}}` | file được sửa, được tạo, luôn được ghi, bị cấm |
 | `{{CHECKS}}` | danh sách check phải xanh |
+| `{{MEMORY}}` | bộ nhớ Hybrid gọn (≤ 900 token: Pin `core.md`, `deps`, Top-K từ `index.db`, `repo_map`, `scratchpad`) |
 | `{{RULES_GEN}}` | các luật trong `rules.gen.md` |
 | `{{REVIEWER}}`, `{{DEVICE}}` | tên người duyệt, tên thiết bị |
 

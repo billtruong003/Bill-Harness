@@ -33,7 +33,7 @@ Một tiêu chí có thể có nhiều check, và đạt khi mọi check của n
 | todo | chưa (hoặc hoãn) | chưa mở | `start` |
 | running | đang | đang làm | `post` |
 | red | đỏ | lần post cuối có check đỏ | sửa rồi `post` |
-| green | xanh | mọi check đạt | `integrate` / `fin.sh` |
+| green | xanh | mọi check đạt | `integrate` / `run finish` |
 | pending-human | chờ người | chỉ còn mục chờ duyệt | duyệt rồi `post`, hoặc `integrate` (trừ cổng) |
 | integrated | xong | đã tích hợp | `audit` chạy lại check |
 | escalated | kẹt | đỏ hết số lượt | `reopen` (người quyết) |
@@ -51,7 +51,7 @@ Lúc `start`, harness ghi commit hiện tại làm commit gốc. Khi chấm, "fi
 
 Trong số đó, harness không tính:
 
-- file của commit có tiêu đề bắt đầu bằng `harness:` (việc của người điều phối),
+- file **bên trong `harness/`** của commit có tiêu đề bắt đầu bằng `harness:` (việc của người điều phối; file ngoài `harness/` vẫn bị tính vào C-SCOPE),
 - file của commit mang mã một task khác đã xong hoặc đang kẹt (`T-AUTH-03: ...`), nếu file nằm trong phạm vi của task kia,
 - file khớp `scope_ignore` trong config,
 - file duyệt mà người duyệt đã commit hợp lệ.
@@ -93,7 +93,7 @@ Harness là vài lệnh bạn chạy. Không có tiến trình nào chạy nền
 - `start` từ chối khi phụ thuộc chưa xong, phase chưa armed hoặc còn tiêu chí MISSING, phase khai trong `after` chưa xong, cây git chưa sạch, hoặc một task đang mở (running hay red) đụng cùng file.
 - Dữ liệu task có lỗi thì `start`, `post`, `next` đều dừng và in lỗi.
 - `post` tính lượt, khoá task khi hết lượt, và không cho post task không ở trạng thái mở.
-- `integrate` chỉ nhận task xanh hoặc chờ người, đòi cây sạch, và từ chối cổng chưa được duyệt.
+- `integrate` / `finish` chỉ nhận task xanh hoặc chờ người, đòi cây sạch, đối chiếu `tree_sha` khớp lần `post` xanh, và từ chối cổng chưa được duyệt.
 - C-SCOPE đỏ khi task đổi file ngoài phạm vi hoặc đụng vào đường dẫn cấm.
 - File duyệt không hợp lệ thì không được tính.
 - Số lượt trong `state.json` không giảm được qua lệnh của harness.
@@ -101,7 +101,7 @@ Harness là vài lệnh bạn chạy. Không có tiến trình nào chạy nền
 **Quy ước, harness không kiểm được:**
 
 - Mỗi lúc một task. `next` chỉ gợi ý trong giới hạn `--max` (mặc định 1), nhưng `start` vẫn nhận task thứ hai nếu nó không đụng file của task đang mở.
-- Commit `harness:` là của người điều phối. Harness bỏ qua mọi commit có tiêu đề này khi chấm phạm vi, bất kể ai viết. Một agent đặt tiêu đề `harness:` cho commit của mình là lách được C-SCOPE.
+- Commit `harness:` chỉ được miễn cho file bên trong `harness/`; bất kỳ file source code nào bị sửa dưới tiêu đề `harness:` vẫn làm C-SCOPE đỏ.
 - Người duyệt tự commit file duyệt. Harness chỉ kiểm dòng đồng tác giả AI, không biết ai thật sự gõ lệnh commit.
 - Nội dung file kết quả là thật. Harness chỉ kiểm có đủ bốn tiêu đề.
 - Lời dặn trong `prompt` và `CLAUDE.md` là chữ, agent có thể không làm theo.

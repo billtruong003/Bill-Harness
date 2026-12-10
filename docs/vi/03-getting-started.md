@@ -170,4 +170,4 @@ T-AUTH-01 đang chạy từ edc8aaf1
 
 ### Gỡ harness
 
-Xoá thư mục `harness/` rồi commit. Ngoài thư mục đó, harness chỉ để lại các commit do chính bạn (hoặc `fin.sh`) tạo.
+Xoá thư mục `harness/` rồi commit. Ngoài thư mục đó, harness chỉ để lại các commit do chính bạn (hoặc `run finish`) tạo.

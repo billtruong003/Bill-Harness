@@ -19,7 +19,7 @@ Handing work to an AI agent is fast. The hard part is knowing whether the work i
 
 The harness is a few Python scripts (standard library only) and a few data files that live right in your repo. There is no server, no external service and no account to create. The state of each task is in `harness/state.json`, and the history is in git.
 
-The harness doesn't write code and doesn't call an AI by itself. The only exception is the optional `auto.ps1` script, which calls Claude Code to work through tasks one at a time. The harness doesn't replace CI either: it runs on your machine, on one branch, one task after another. Your CI keeps running as before.
+The harness doesn't write code itself — it orchestrates and verifies AI coding agents (`run autopilot` supports Claude Code, Codex, Gemini CLI, or custom CLI runners) with an independent **Adversarial Reviewer Agent**, Hybrid Memory (`harness/memory/index.db`) to survive compaction, and flaky test quarantine (`quarantine.json`). It doesn't replace CI: it runs locally on one branch, task by task, while your CI runs as before.
 
 The harness can't stop someone who deliberately works around it. It relies on git, and anyone with write access to the repo can edit `state.json`, write a `harness:` commit or commit an approval file themselves. What the harness does is make those actions show up clearly in the git history instead of happening quietly. The [Core concepts](05-core-concepts.md#what-the-harness-enforces-and-what-it-doesnt) page lists exactly what the code blocks and what is only a convention.
 

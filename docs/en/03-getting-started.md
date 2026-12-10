@@ -174,4 +174,4 @@ The harness is now running. The [User guide](04-user-guide.md) picks up from her
 
 ### Removing the harness
 
-Delete the `harness/` folder and commit. Outside that folder, the only thing the harness leaves behind is the commits that you (or `fin.sh`) made.
+Delete the `harness/` folder and commit. Outside that folder, the only thing the harness leaves behind is the commits that you (or `run finish`) made.

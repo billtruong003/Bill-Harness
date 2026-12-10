@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 from tests.support import Project, CONFIG
+from adapters import unity as U
 import approvals
 import checks
 from dsl import C, T as Task, bots, doc, dt, manual, ut
@@ -51,51 +52,49 @@ class Base(unittest.TestCase):
 
 class Parsing(Base):
     def test_named_test_matches_whole_method_and_parameterised_cases(self):
-        cases = checks.parse_nunit(self.put("r.xml", NUNIT))
-        self.assertEqual(["A.B.Rooms.CreateJoinLeave"], sorted(checks.find_cases(cases, "CreateJoinLeave")))
-        self.assertEqual(2, len(checks.find_cases(cases, "Rooms.Full")))
-        self.assertEqual({}, checks.find_cases(cases, "Join"), "a prefix of a name is not that test")
-        # Bill 01/12: a class name stands for every test in it.
+        cases = U.parse_nunit(self.put("r.xml", NUNIT))
+        self.assertEqual(["A.B.Rooms.CreateJoinLeave"], sorted(U.find_cases(cases, "CreateJoinLeave")))
+        self.assertEqual(2, len(U.find_cases(cases, "Rooms.Full")))
+        self.assertEqual({}, U.find_cases(cases, "Join"), "a prefix of a name is not that test")
         many = {"A.B.Cls.One": "Passed", "A.B.Cls.Two(3)": "Failed", "A.B.Other.One": "Passed", "A.B.ClsX.One": "Passed"}
-        self.assertEqual(["A.B.Cls.One", "A.B.Cls.Two(3)"], sorted(checks.find_cases(many, "Cls")))
-        self.assertEqual(checks.FAIL, checks.names_verdict("X", many, ["Cls"], "w")["exit"], "one of the class failed")
+        self.assertEqual(["A.B.Cls.One", "A.B.Cls.Two(3)"], sorted(U.find_cases(many, "Cls")))
+        self.assertEqual(checks.FAIL, U.names_verdict("X", many, ["Cls"], "w")["exit"], "one of the class failed")
 
     def test_verdict_separates_missing_failed_and_passed(self):
-        cases = checks.parse_nunit(self.put("r.xml", NUNIT))
-        r = checks.names_verdict("X", cases, ["CreateJoinLeave", "Rooms.Full", "NotWritten"], "w")
+        cases = U.parse_nunit(self.put("r.xml", NUNIT))
+        r = U.names_verdict("X", cases, ["CreateJoinLeave", "Rooms.Full", "NotWritten"], "w")
         self.assertEqual(checks.FAIL, r["exit"])
         self.assertIn("chưa có test: NotWritten", r["detail"])
         self.assertIn("không đạt: Rooms.Full", r["detail"])
-        r = checks.names_verdict("X", cases, ["CreateJoinLeave"], "w")
-        # Bill 01/12: another test of the same run that failed is a warning (and logged), not this check's red.
+        r = U.names_verdict("X", cases, ["CreateJoinLeave"], "w")
         self.assertEqual(checks.PASS, r["exit"], "the named test passed; another test of the same run failed: a warning")
         self.assertTrue(any("cảnh báo" in d and "test khác cùng lần chạy" in d and "Rooms.Full" in d for d in r["detail"]), r["detail"])
         logged = []
-        checks.names_verdict("X", cases, ["CreateJoinLeave"], "w", other_red_log=logged.extend)
+        U.names_verdict("X", cases, ["CreateJoinLeave"], "w", other_red_log=logged.extend)
         self.assertTrue(any("Rooms.Full" in n for n in logged), "and handed to the log")
-        self.assertEqual(checks.PASS, checks.names_verdict("X", {"A.Ok": "Passed", "A.Later": "Skipped"}, ["Ok"], "w")["exit"])
+        self.assertEqual(checks.PASS, U.names_verdict("X", {"A.Ok": "Passed", "A.Later": "Skipped"}, ["Ok"], "w")["exit"])
 
     def test_known_red_of_an_escalated_task_is_named_not_counted(self):
         cases = {"T.LabPerfTests.DrawCallsUnder150": "Failed", "T.Hub.Ok": "Passed", "T.Other.Broke": "Failed"}
         known = {"LabPerfTests.DrawCallsUnder150": "T-LAB-22"}
-        r = checks.names_verdict("X", {k: v for k, v in cases.items() if "Broke" not in k}, ["Hub.Ok"], "w", known)
+        r = U.names_verdict("X", {k: v for k, v in cases.items() if "Broke" not in k}, ["Hub.Ok"], "w", known)
         self.assertEqual(checks.PASS, r["exit"])
         self.assertTrue(any("T-LAB-22" in d for d in r["detail"]))
-        # Anything else that breaks is a warning (Bill 01/12), and without the list the escalated one is too.
-        r = checks.names_verdict("X", cases, ["Hub.Ok"], "w", known)
-        self.assertEqual(checks.PASS, r["exit"]); self.assertTrue(any("cảnh báo" in d and "Other.Broke" in d for d in r["detail"]))
-        r = checks.names_verdict("X", {k: v for k, v in cases.items() if "Broke" not in k}, ["Hub.Ok"], "w")
-        self.assertEqual(checks.PASS, r["exit"]); self.assertTrue(any("cảnh báo" in d and "DrawCallsUnder150" in d for d in r["detail"]))
-        # The task's own named test is never excused by the list.
-        self.assertEqual(checks.FAIL, checks.names_verdict("X", cases, ["LabPerfTests.DrawCallsUnder150"], "w", known)["exit"])
+        r = U.names_verdict("X", cases, ["Hub.Ok"], "w", known)
+        self.assertEqual(checks.PASS, r["exit"])
+        self.assertTrue(any("cảnh báo" in d and "Other.Broke" in d for d in r["detail"]))
+        r = U.names_verdict("X", {k: v for k, v in cases.items() if "Broke" not in k}, ["Hub.Ok"], "w")
+        self.assertEqual(checks.PASS, r["exit"])
+        self.assertTrue(any("cảnh báo" in d and "DrawCallsUnder150" in d for d in r["detail"]))
+        self.assertEqual(checks.FAIL, U.names_verdict("X", cases, ["LabPerfTests.DrawCallsUnder150"], "w", known)["exit"])
 
     def test_whole_assembly_fails_when_nothing_ran_or_anything_failed(self):
-        self.assertEqual(checks.FAIL, checks.names_verdict("X", {}, [], "w")["exit"])
-        self.assertEqual(checks.FAIL, checks.names_verdict("X", {"a": "Passed", "b": "Failed"}, [], "w")["exit"])
-        self.assertEqual(checks.PASS, checks.names_verdict("X", {"a": "Passed"}, [], "w")["exit"])
+        self.assertEqual(checks.FAIL, U.names_verdict("X", {}, [], "w")["exit"])
+        self.assertEqual(checks.FAIL, U.names_verdict("X", {"a": "Passed", "b": "Failed"}, [], "w")["exit"])
+        self.assertEqual(checks.PASS, U.names_verdict("X", {"a": "Passed"}, [], "w")["exit"])
 
     def test_trx(self):
-        cases = checks.parse_trx(self.put("r.trx", TRX))
+        cases = U.parse_trx(self.put("r.trx", TRX))
         self.assertEqual("Passed", cases["Rules.RateLimit.AllowsBurst"])
         self.assertNotEqual("Passed", cases["Rules.RateLimit.BlocksFlood"])
 
@@ -126,7 +125,7 @@ class UnityChecks(Base):
         r = checks.run_one(ctx, self.task, ut("Net.Tests", "CreateJoinLeave"))
         self.assertEqual(checks.FAIL, r["exit"])
         self.assertIn("error CS0103", r["detail"][0])
-        self.assertEqual(checks.FAIL, checks.check_compile(ctx, self.task)["exit"], "compile check reuses that run")
+        self.assertEqual(checks.FAIL, U.check_compile(ctx, self.task)["exit"], "compile check reuses that run")
 
     def test_no_result_file_and_no_compile_error_is_a_harness_error(self):
         r = checks.run_one(self.ctx(self.unity(None, "crash")), self.task, ut("Net.Tests", "X"))
@@ -207,7 +206,7 @@ class UnityChecks(Base):
         call = next(x for c in sh.calls for x in c if "HarnessTests.Run" in x)
         self.assertIn('@"PlayMode", @"Net.Tests", @"Network", @"(CreateJoinLeave)"', call)
         self.assertEqual(1, sum(1 for c in sh.calls if "recompile" in c), "compiled first, once")
-        self.assertEqual(checks.PASS, checks.check_compile(ctx, self.task)["exit"])
+        self.assertEqual(checks.PASS, U.check_compile(ctx, self.task)["exit"])
 
     def test_offline_suite_and_batch_flag_keep_their_own_unity(self):
         sh, ctx = self.live()
@@ -349,7 +348,7 @@ class UnityChecks(Base):
 
     def test_regression_suite_reports_lost_and_broken_tests(self):
         self.put("harness/baseline/suite.json", json.dumps({"tests": ["A.B.Rooms.CreateJoinLeave", "A.B.Rooms.Full(21)", "A.Gone"]}))
-        r = checks.check_regress(self.ctx(self.unity(NUNIT)), self.task)
+        r = U.check_regress(self.ctx(self.unity(NUNIT)), self.task)
         self.assertEqual(checks.FAIL, r["exit"])
         self.assertIn("mất: A.Gone", r["detail"])
         self.assertIn("hỏng: A.B.Rooms.Full(21)", r["detail"])
@@ -392,14 +391,17 @@ class OtherChecks(Base):
         self.assertEqual(checks.PASS, checks.check_result(self.ctx(), self.task)["exit"])
 
     def test_scope_allows_own_files_metas_results_and_generated_code_only(self):
-        import tasks
-        self.addCleanup(lambda: tasks.EXTRA_ALLOWED.clear())
-        tasks.EXTRA_ALLOWED[:] = ["Assets/_Project/Net/Generated/**"]   # config always_allowed
         paths = ["Assets/Game/Old.cs", "Assets/Net/Rooms/Room.cs", "Assets/Net/Rooms/Room.cs.meta", "Assets/Net.meta",
                  "Assets/Net/Rooms.meta", "harness/results/T-A-01.md", "harness/state.json", "Assets/_Project/Net/Generated/X.g.cs"]
-        self.assertEqual([], checks.scope_violations(paths, self.task))
-        bad = checks.scope_violations(["Assets/Game/Other.cs", "Assets/Game/Other.cs.meta", "ProjectSettings/ProjectSettings.asset",
-                                        "harness/results/T-A-02.md"], self.task)
+        self.assertEqual(
+            [],
+            checks.scope_violations(paths, self.task, extra_allowed=["Assets/_Project/Net/Generated/**"], adapters=[U.ADAPTER]),
+        )
+        bad = checks.scope_violations(
+            ["Assets/Game/Other.cs", "Assets/Game/Other.cs.meta", "ProjectSettings/ProjectSettings.asset", "harness/results/T-A-02.md"],
+            self.task,
+            adapters=[U.ADAPTER],
+        )
         self.assertEqual(4, len(bad))
 
     def test_scope_never_allows_harness_internals_or_approvals(self):

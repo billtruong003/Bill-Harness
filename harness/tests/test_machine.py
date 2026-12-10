@@ -44,7 +44,7 @@ class Lifecycle(unittest.TestCase):
         self.assertIn("chưa sạch", out)
 
     def test_only_modified_state_file_counts_as_clean(self):
-        self.p.write("harness/state.json", open(self.p.harness + "/state.json", encoding="utf8").read() + " ")
+        self.p.write("harness/state.json", self.p.read("harness/state.json") + " ")
         self.assertEqual([], self.p.harness_obj().dirty(), "a modified state.json alone is clean")
         self.p.write("docs/x.md", "x")
         self.assertEqual(["docs/x.md"], self.p.harness_obj().dirty())
@@ -94,12 +94,12 @@ class Lifecycle(unittest.TestCase):
 
     def test_coordinator_harness_commits_are_not_the_tasks_changes(self):
         self.do_first()
-        self.p.write("harness/tasks/a.py", open(os.path.join(self.p.harness, "tasks", "a.py"), encoding="utf8").read() + "\n# fix\n")
+        self.p.write("harness/tasks/a.py", self.p.read("harness/tasks/a.py") + "\n# fix\n")
         self.p.git("add", "harness/tasks/a.py")
         self.p.git("commit", "-q", "-m", "harness: fix a check")
         code, out = self.p.run("post", "T-A-01")
         self.assertEqual(0, code, out)
-        self.p.write("harness/tasks/a.py", open(os.path.join(self.p.harness, "tasks", "a.py"), encoding="utf8").read() + "# again\n")
+        self.p.write("harness/tasks/a.py", self.p.read("harness/tasks/a.py") + "# again\n")
         self.p.commit("T-A-01: sneaky edit of task data")
         code, out = self.p.run("post", "T-A-01")
         self.assertEqual(1, code)

@@ -35,15 +35,20 @@ Những điều đã đo hay thử thật, kèm nguồn. Agent tin mục này h�
 
 - <ví dụ: "test end-to-end cần server chạy ở cổng 3000 (đã thử 28/11)">
 
-## 6. Cách chạy một task
+## 6. Cách chạy một task hoặc chạy xuyên đêm
 
-Xem `docs/vi/04-user-guide.md` (bản tiếng Anh: `docs/en/04-user-guide.md`) trong bộ harness-kit, tóm tắt:
+Xem `docs/vi/07-reference-commands.md` (bản tiếng Anh: `docs/en/07-reference-commands.md`), tóm tắt:
 
 ```
-run.ps1 next --phase EX          # task nào mở được
-run.ps1 start T-EX-01            # mở task, ghi commit gốc
-run.ps1 prompt T-EX-01           # lời dặn cho người/agent thi hành
-run.ps1 post T-EX-01 --dry       # tự kiểm, không ghi trạng thái
-run.ps1 post T-EX-01             # chấm thật
-bash harness/tools/fin.sh T-EX-01 "mô tả"   # commit, integrate, commit trạng thái
+run preflight --phase EX                # kiểm plan + môi trường trước khi chạy
+run autopilot --phase EX --budget 50    # chạy tự động xuyên đêm + Reviewer + MORNING_BRIEF.md
+
+# Hoặc chạy từng task thủ công:
+run next --phase EX                     # task nào mở được
+run start T-EX-01                       # mở task, ghi commit gốc
+run prompt T-EX-01                      # lời dặn kèm Hybrid Memory gọn
+run post T-EX-01 --dry                  # tự kiểm fail-fast, cache theo tree_sha
+run post T-EX-01                        # chấm thật (tái dùng cache nếu cây file không đổi)
+run finish T-EX-01 "mô tả"              # commit, integrate (kiểm tree_sha), commit trạng thái
+run approve T-EX-02                     # người duyệt xác nhận tương tác, commit sạch
 ```

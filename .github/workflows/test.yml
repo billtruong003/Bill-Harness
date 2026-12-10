@@ -1,0 +1,22 @@
+name: Harness Auto-Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run full Bill Harness test suite (Unit + Security + Memory + Chaos Autopilot)
+        run: python -m unittest discover -s harness/tests -t harness -v
+      - name: Run Autopilot v2 end-to-end demo
+        run: python examples/demo_autopilot.py
